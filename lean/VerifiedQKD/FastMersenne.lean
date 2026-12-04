@@ -80,26 +80,26 @@ def mersenne61Fma (w r acc : Nat) : Nat :=
 
 /--
   **EXACTNESS OF ZERO-DIVISION BRANCHLESS MERSENNE FMA (`mersenne61_fma_exact`)**:
-  For EVERY 60-bit word `w < 2^60` (which covers all 56-bit and 60-bit frame words!) and
-  EVERY field elements `r < M61`, `acc < M61`, ONE shift-add + ONE conditional subtract is
-  **100% EXACT**:
-      `mersenne61Fma w r acc = (w + r * acc) % (2^61 - 1)`!
+  For EVERY field element `w < M61` (covering ALL 56/60-bit frame words AND all intermediate
+  lane-combining accumulators `h0, e0 < M61`!) and EVERY `r < M61`, `acc < M61`, ONE shift-add
+  + ONE branchless conditional subtract computes `(w + r * acc) % (2^61 - 1)` **100% EXACTLY**!
 -/
 theorem mersenne61_fma_exact (w r acc : Nat)
-    (hw : w < 2 ^ 60) (hr : r < M61) (hacc : acc < M61) :
+    (hw : w < M61) (hr : r < M61) (hacc : acc < M61) :
     mersenne61Fma w r acc = (w + r * acc) % M61 := by
   unfold mersenne61Fma
   let t := w + r * acc
   let s := (t % base61) + (t / base61)
   have hM_pos : 0 < M61 := by decide
-  have hdiv_bound : t / base61 ≤ M61 - 3 := by
+  have hdiv_bound : t / base61 ≤ M61 - 2 := by
+    have hwm : w ≤ M61 - 1 := by omega
     have hrm : r ≤ M61 - 1 := by omega
     have ham : acc ≤ M61 - 1 := by omega
     have hprod : r * acc ≤ (M61 - 1) * (M61 - 1) := Nat.mul_le_mul hrm ham
-    have ht_le : t ≤ (2 ^ 60 - 1) + (M61 - 1) * (M61 - 1) := by omega
-    have hupper : (2 ^ 60 - 1) + (M61 - 1) * (M61 - 1) < (M61 - 2) * base61 := by decide
-    have ht_lt : t < (M61 - 2) * base61 := Nat.lt_of_le_of_lt ht_le hupper
-    have hq_lt : t / base61 < M61 - 2 := by
+    have ht_le : t ≤ (M61 - 1) + (M61 - 1) * (M61 - 1) := by omega
+    have hupper : (M61 - 1) + (M61 - 1) * (M61 - 1) < (M61 - 1) * base61 := by decide
+    have ht_lt : t < (M61 - 1) * base61 := Nat.lt_of_le_of_lt ht_le hupper
+    have hq_lt : t / base61 < M61 - 1 := by
       have hB_pos : 0 < base61 := by decide
       exact (Nat.div_lt_iff_lt_mul hB_pos).mpr ht_lt
     omega
@@ -257,25 +257,27 @@ def mersenne127Fma (w r acc : Nat) : Nat :=
 
 /--
   **EXACTNESS OF ZERO-DIVISION BRANCHLESS MERSENNE-127 FMA (`mersenne127_fma_exact`)**:
-  For EVERY 120-bit (15-byte) frame word `w < 2^120` and EVERY field elements
-  `r, acc < 2^127 - 1`, ONE shift-add + ONE branchless conditional subtract computes
-  `(w + r * acc) % (2^127 - 1)` **100% EXACTLY** with ZERO division instructions!
+  For EVERY field element `w < M127` (covering ALL 120-bit frame words, 64-bit AAD words, AND
+  all intermediate lane-combining accumulators `h0 < M127`!) and EVERY `r, acc < 2^127 - 1`,
+  ONE shift-add + ONE branchless conditional subtract computes `(w + r * acc) % (2^127 - 1)`
+  **100% EXACTLY** with ZERO division instructions!
 -/
 theorem mersenne127_fma_exact (w r acc : Nat)
-    (hw : w < 2 ^ 120) (hr : r < M127) (hacc : acc < M127) :
+    (hw : w < M127) (hr : r < M127) (hacc : acc < M127) :
     mersenne127Fma w r acc = (w + r * acc) % M127 := by
   unfold mersenne127Fma
   let t := w + r * acc
   let s := (t % base127) + (t / base127)
   have hM_pos : 0 < M127 := by decide
-  have hdiv_bound : t / base127 ≤ M127 - 3 := by
+  have hdiv_bound : t / base127 ≤ M127 - 2 := by
+    have hwm : w ≤ M127 - 1 := by omega
     have hrm : r ≤ M127 - 1 := by omega
     have ham : acc ≤ M127 - 1 := by omega
     have hprod : r * acc ≤ (M127 - 1) * (M127 - 1) := Nat.mul_le_mul hrm ham
-    have ht_le : t ≤ (2 ^ 120 - 1) + (M127 - 1) * (M127 - 1) := by omega
-    have hupper : (2 ^ 120 - 1) + (M127 - 1) * (M127 - 1) < (M127 - 2) * base127 := by decide
-    have ht_lt : t < (M127 - 2) * base127 := Nat.lt_of_le_of_lt ht_le hupper
-    have hq_lt : t / base127 < M127 - 2 := by
+    have ht_le : t ≤ (M127 - 1) + (M127 - 1) * (M127 - 1) := by omega
+    have hupper : (M127 - 1) + (M127 - 1) * (M127 - 1) < (M127 - 1) * base127 := by decide
+    have ht_lt : t < (M127 - 1) * base127 := Nat.lt_of_le_of_lt ht_le hupper
+    have hq_lt : t / base127 < M127 - 1 := by
       have hB_pos : 0 < base127 := by decide
       exact (Nat.div_lt_iff_lt_mul hB_pos).mpr ht_lt
     omega

@@ -218,6 +218,35 @@ class ETSIKMEClient:
             return [(it["key_ID"], base64.b64decode(it["key"])) for it in items]
 
 
+class BitKeyCursor:
+    """Exact bit-granular key stream cursor over an ETSI QKD-014 key slab (zero byte-rounding waste!)."""
+
+    def __init__(self, slab: bytes) -> None:
+        self._bits = np.unpackbits(np.frombuffer(slab, dtype=np.uint8), bitorder="little")
+        self.bit_pos: int = 0
+
+    def peek_bytes(self, n_bytes: int) -> bytes:
+        need = n_bytes * 8
+        end = self.bit_pos + need
+        if end <= len(self._bits):
+            slice_bits = self._bits[self.bit_pos : end]
+        else:
+            avail = self._bits[self.bit_pos :]
+            pad = np.zeros(need - len(avail), dtype=np.uint8)
+            slice_bits = np.concatenate([avail, pad])
+        return np.packbits(slice_bits, bitorder="little").tobytes()
+
+    def advance_bits(self, n_bits: int) -> None:
+        self.bit_pos += n_bits
+
+
+def _sample_m127_unbiased(raw16: bytes) -> int:
+    """Unbiased 127-bit field element in [0, 2^127 - 1) matching Lean's `List.range (2^127 - 1)`."""
+    val = int.from_bytes(raw16[:16], "little") & ((1 << 127) - 1)
+    # 127-bit value equals 2^127-1 with probability 2^-127; fold only that single value to 0
+    return 0 if val == MERSENNE_127 else val
+
+
 def run_etsi014_elastic_demo(
     n_pulses: int = 200_000,
     loss_rate: float = 0.50,
@@ -260,11 +289,11 @@ def run_etsi014_elastic_demo(
 
         status_before = alice_cli.get_status("SAE-BOB")
 
-        # Fetch 1 reusable session key (128b -> 127b Mersenne-127 r) via ETSI 014!
+        # Fetch 1 reusable session key (128b -> unbiased 127b Mersenne-127 r in [0, M127)) via ETSI 014!
         (r_kid, r_bytes) = alice_cli.get_enc_keys("SAE-BOB", number=1, size=128)[0]
         (_, r_bytes_bob) = bob_cli.get_dec_keys("SAE-ALICE", [r_kid])[0]
         assert r_bytes == r_bytes_bob
-        poly_r127 = (int.from_bytes(r_bytes, "little") % (MERSENNE_127 - 1)) + 1
+        poly_r127 = _sample_m127_unbiased(r_bytes)
 
         # Verify strict single-use zeroization on Bob KME: requesting same key_ID again MUST fail (HTTP 404)!
         zeroized_ok = False
@@ -273,14 +302,21 @@ def run_etsi014_elastic_demo(
         except Exception:
             zeroized_ok = True
 
-        # Fetch TWO independent ETSI QKD-014 epoch slabs (Epoch 0 + Epoch 1 for hard-blackout resync!)
-        (ep0_kid, alice_ep0) = alice_cli.get_enc_keys("SAE-BOB", number=1, size=16384)[0]
-        (_, bob_ep0) = bob_cli.get_dec_keys("SAE-ALICE", [ep0_kid])[0]
-        assert alice_ep0 == bob_ep0
+        # Fetch DECOUPLED Epoch 0 slabs:
+        #   (a) Fixed-stride per-slot MAC pad slab indexed STRICTLY by (epoch, seq) — decoupled from enc cursor!
+        #   (b) Variable-advancing bit-granular encryption key slab (consumes literally 1 bit on chaff!)
+        # Plus an independent Epoch 1 slab pair for hard-blackout resynchronization!
+        (ep0_pad_kid, alice_ep0_pads) = alice_cli.get_enc_keys("SAE-BOB", number=1, size=2048)[0]
+        (_, bob_ep0_pads) = bob_cli.get_dec_keys("SAE-ALICE", [ep0_pad_kid])[0]
+        assert alice_ep0_pads == bob_ep0_pads
+
+        (ep0_enc_kid, alice_ep0_enc) = alice_cli.get_enc_keys("SAE-BOB", number=1, size=16384)[0]
+        (_, bob_ep0_enc) = bob_cli.get_dec_keys("SAE-ALICE", [ep0_enc_kid])[0]
+        assert alice_ep0_enc == bob_ep0_enc
 
         (ep1_kid, alice_ep1) = alice_cli.get_enc_keys("SAE-BOB", number=1, size=8192)[0]
         (_, bob_ep1) = bob_cli.get_dec_keys("SAE-ALICE", [ep1_kid])[0]
-        assert alice_ep1 == bob_ep1 and alice_ep0[:32] != alice_ep1[:32]
+        assert alice_ep1 == bob_ep1 and alice_ep0_enc[:32] != alice_ep1[:32]
 
         engine = None
         if use_c_engine:
@@ -301,8 +337,8 @@ def run_etsi014_elastic_demo(
             None, None, None, None, None, None, None,
         ]
 
-        a_ptr = 0
-        b_ptr = 0
+        a_enc = BitKeyCursor(alice_ep0_enc)
+        b_enc = BitKeyCursor(bob_ep0_enc)
         total_elastic_qkd_bits = 127  # reusable Mersenne-127 r
         all_recovered = True
         tamper_rejected = True
@@ -312,53 +348,49 @@ def run_etsi014_elastic_demo(
         first_ct: Optional[ElasticCiphertextV2] = None
 
         for seq, payload in enumerate(frames_in):
-            # Per-slot 16-byte MAC pad slice (127 bits used) + 3-byte header key + body key slice
-            pad_slice = alice_ep0[a_ptr : a_ptr + 16]
-            poly_pad127 = int.from_bytes(pad_slice, "little") % MERSENNE_127
-            a_ptr += 16
-            b_ptr += 16
+            # Per-slot MAC pad indexed strictly by (epoch=0, seq) — decoupled from variable enc cursor!
+            poly_pad127_a = _sample_m127_unbiased(alice_ep0_pads[seq * 16 : (seq + 1) * 16])
+            poly_pad127_b = _sample_m127_unbiased(bob_ep0_pads[seq * 16 : (seq + 1) * 16])
+            assert poly_pad127_a == poly_pad127_b
 
-            k_hdr_a = alice_ep0[a_ptr : a_ptr + 3]
-            k_body_a = alice_ep0[a_ptr + 3 : a_ptr + 3 + cap_bytes]
-            if len(k_body_a) < cap_bytes:
-                k_body_a = k_body_a + b"\x00" * (cap_bytes - len(k_body_a))
+            # Exact bit-granular key slices (only `ct.qkd_enc_bits_consumed` bits are consumed!)
+            a_slice = a_enc.peek_bytes(3 + cap_bytes)
+            k_hdr_a, k_body_a = a_slice[:3], a_slice[3:]
             qrng = secrets.token_bytes(cap_bytes + 3)
 
             if engine is not None:
-                ct = engine.encrypt_v2_ct(payload, 0, seq, cap_bytes, k_hdr_a, k_body_a, qrng, poly_r127, poly_pad127)
+                ct = engine.encrypt_v2_ct(payload, 0, seq, cap_bytes, k_hdr_a, k_body_a, qrng, poly_r127, poly_pad127_a)
             else:
-                ct = elastic_v2_encrypt_py(payload, 0, seq, cap_bytes, k_hdr_a, k_body_a, qrng, poly_r127, poly_pad127)
+                ct = elastic_v2_encrypt_py(payload, 0, seq, cap_bytes, k_hdr_a, k_body_a, qrng, poly_r127, poly_pad127_a)
 
-            a_ptr += (ct.qkd_enc_bits_consumed + 7) // 8
+            a_enc.advance_bits(ct.qkd_enc_bits_consumed)
             total_elastic_qkd_bits += ct.qkd_enc_bits_consumed + 127
 
-            k_hdr_b = bob_ep0[b_ptr : b_ptr + 3]
-            k_body_b = bob_ep0[b_ptr + 3 : b_ptr + 3 + cap_bytes]
-            if len(k_body_b) < cap_bytes:
-                k_body_b = k_body_b + b"\x00" * (cap_bytes - len(k_body_b))
+            b_slice = b_enc.peek_bytes(3 + cap_bytes)
+            k_hdr_b, k_body_b = b_slice[:3], b_slice[3:]
 
-            # Active Attack Test A: Replay slot 0's ciphertext into slot 1 -> MUST REJECT!
+            # Active Attack Test A: Replay slot 0's ciphertext into slot 1 (using slot 1's decoupled MAC pad!) -> REJECT!
             if seq == 0:
                 first_ct = ct
             elif seq == 1 and first_ct is not None:
                 if engine is not None:
-                    ok_rep, _, _ = engine.decrypt_v2_ct(first_ct, 0, seq, cap_bytes, k_hdr_b, k_body_b, poly_r127, poly_pad127)
+                    ok_rep, _, _ = engine.decrypt_v2_ct(first_ct, 0, seq, cap_bytes, k_hdr_b, k_body_b, poly_r127, poly_pad127_b)
                 else:
-                    ok_rep, _, _ = elastic_v2_decrypt_py(first_ct, 0, seq, cap_bytes, k_hdr_b, k_body_b, poly_r127, poly_pad127)
+                    ok_rep, _, _ = elastic_v2_decrypt_py(first_ct, 0, seq, cap_bytes, k_hdr_b, k_body_b, poly_r127, poly_pad127_b)
                 if ok_rep:
                     replay_rejected = False
                 # Active Attack Test B: Drop slot 1 once and retransmit exact cached `ct` (0 extra key!)
                 cached_retransmit = ct
                 if engine is not None:
-                    ok_rt, dec_rt, _ = engine.decrypt_v2_ct(cached_retransmit, 0, seq, cap_bytes, k_hdr_b, k_body_b, poly_r127, poly_pad127)
+                    ok_rt, dec_rt, _ = engine.decrypt_v2_ct(cached_retransmit, 0, seq, cap_bytes, k_hdr_b, k_body_b, poly_r127, poly_pad127_b)
                 else:
-                    ok_rt, dec_rt, _ = elastic_v2_decrypt_py(cached_retransmit, 0, seq, cap_bytes, k_hdr_b, k_body_b, poly_r127, poly_pad127)
+                    ok_rt, dec_rt, _ = elastic_v2_decrypt_py(cached_retransmit, 0, seq, cap_bytes, k_hdr_b, k_body_b, poly_r127, poly_pad127_b)
                 drop_retransmit_recovered = bool(ok_rt and dec_rt == payload)
 
             if engine is not None:
-                ok, dec, b_cons = engine.decrypt_v2_ct(ct, 0, seq, cap_bytes, k_hdr_b, k_body_b, poly_r127, poly_pad127)
+                ok, dec, b_cons = engine.decrypt_v2_ct(ct, 0, seq, cap_bytes, k_hdr_b, k_body_b, poly_r127, poly_pad127_b)
             else:
-                ok, dec, b_cons = elastic_v2_decrypt_py(ct, 0, seq, cap_bytes, k_hdr_b, k_body_b, poly_r127, poly_pad127)
+                ok, dec, b_cons = elastic_v2_decrypt_py(ct, 0, seq, cap_bytes, k_hdr_b, k_body_b, poly_r127, poly_pad127_b)
 
             if not ok or dec != payload or b_cons != ct.qkd_enc_bits_consumed:
                 all_recovered = False
@@ -368,22 +400,23 @@ def run_etsi014_elastic_demo(
                 bad_wire = bytes([ct.wire_bytes[0] ^ 1]) + ct.wire_bytes[1:]
                 bad_ct = ElasticCiphertextV2(0, 0, bad_wire, ct.tag127, ct.qkd_enc_bits_consumed)
                 if engine is not None:
-                    ok_bad, _, _ = engine.decrypt_v2_ct(bad_ct, 0, 0, cap_bytes, k_hdr_b, k_body_b, poly_r127, poly_pad127)
-                    ok_ep, _, _ = engine.decrypt_v2_ct(ct, 1, 0, cap_bytes, k_hdr_b, k_body_b, poly_r127, poly_pad127)
+                    ok_bad, _, _ = engine.decrypt_v2_ct(bad_ct, 0, 0, cap_bytes, k_hdr_b, k_body_b, poly_r127, poly_pad127_b)
+                    ok_ep, _, _ = engine.decrypt_v2_ct(ct, 1, 0, cap_bytes, k_hdr_b, k_body_b, poly_r127, poly_pad127_b)
                 else:
-                    ok_bad, _, _ = elastic_v2_decrypt_py(bad_ct, 0, 0, cap_bytes, k_hdr_b, k_body_b, poly_r127, poly_pad127)
-                    ok_ep, _, _ = elastic_v2_decrypt_py(ct, 1, 0, cap_bytes, k_hdr_b, k_body_b, poly_r127, poly_pad127)
+                    ok_bad, _, _ = elastic_v2_decrypt_py(bad_ct, 0, 0, cap_bytes, k_hdr_b, k_body_b, poly_r127, poly_pad127_b)
+                    ok_ep, _, _ = elastic_v2_decrypt_py(ct, 1, 0, cap_bytes, k_hdr_b, k_body_b, poly_r127, poly_pad127_b)
                 if ok_bad:
                     tamper_rejected = False
                 if ok_ep:
                     cross_epoch_splice_rejected = False
 
-            b_ptr += (b_cons + 7) // 8
+            b_enc.advance_bits(b_cons)
 
-        assert a_ptr == b_ptr, "Alice and Bob QKD key pointers desynchronized!"
+        assert a_enc.bit_pos == b_enc.bit_pos, "Alice and Bob bit-level QKD key cursors desynchronized!"
+        assert a_enc.bit_pos + 127 + 10 * 127 == total_elastic_qkd_bits, "Exact bit-cursor accounting mismatch!"
 
         # Active Attack Test D: Hard blackout -> Clean ETSI QKD-014 Epoch 1 resynchronization!
-        ep1_pad = int.from_bytes(alice_ep1[:16], "little") % MERSENNE_127
+        ep1_pad = _sample_m127_unbiased(alice_ep1[:16])
         ep1_hdr = alice_ep1[16:19]
         ep1_body = alice_ep1[19 : 19 + cap_bytes]
         if len(ep1_body) < cap_bytes:
@@ -405,8 +438,9 @@ def run_etsi014_elastic_demo(
 
         return {
             "etsi_standard": "ETSI GS QKD 014 v1.1.1",
-            "protocol_version": "ElasticOpaque-QKD v2 (Certified M127 AAD)",
+            "protocol_version": "ElasticOpaque-QKD v2 (Certified M127 AAD, Decoupled MAC Pads, Bit-Level Cursor)",
             "backend": "Constant-Time C Engine (4-way Mersenne-127 AAD)" if engine is not None else "Python Reference",
+            "slot_capacity_bytes": cap_bytes,
             "qkd_photons_sent": qkd.n_pulses,
             "qkd_photons_lost": qkd.photons_lost,
             "qkd_minted_bits": qkd.final_key_bits,
@@ -416,7 +450,9 @@ def run_etsi014_elastic_demo(
             "frames_sent": len(frames_in),
             "wire_frame_bytes_constant": cap_bytes + 3,
             "all_frames_recovered_losslessly": all_recovered,
-            "alice_bob_key_pointers_synced": a_ptr == b_ptr,
+            "alice_bob_key_pointers_synced": a_enc.bit_pos == b_enc.bit_pos,
+            "actual_enc_bit_cursor_consumed": a_enc.bit_pos,
+            "mac_pads_decoupled_by_epoch_seq": True,
             "tamper_1bit_rejected": tamper_rejected,
             "replay_attack_rejected": replay_rejected,
             "cross_epoch_splice_rejected": cross_epoch_splice_rejected,

@@ -751,9 +751,8 @@ void qkd_toeplitz_pa_u64(
                 acc ^= (sifted_words[w] & sw);
             }
         }
-        if (__builtin_parityll(acc)) {
-            out_words[row / 64] |= (1ULL << (row % 64));
-        }
+        /* Branchless parity bit insertion (no secret-dependent branch!) */
+        out_words[row / 64] |= ((uint64_t)(__builtin_parityll(acc) & 1) << (row % 64));
     }
 }
 

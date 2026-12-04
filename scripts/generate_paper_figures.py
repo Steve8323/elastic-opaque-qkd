@@ -90,8 +90,8 @@ def make_fig_architecture(out_path: str) -> None:
     _box(ax, 0.69, 0.62, 0.29, 0.26, "#F5F3FF", PURPLE, lw=1.4)
     ax.text(0.835, 0.835, "3. ETSI GS QKD 014 Epoch Slabs", fontsize=9.3, fontweight="bold", color=PURPLE, ha="center", va="center")
     ax.text(0.835, 0.725,
-            "REST /enc_keys & /dec_keys (zeroized)\nDisjoint fixed-stride slices per epoch e\nHard-blackout resync → e + 1 (0 reuse)\n1 reusable r ∈ F_{2¹²⁷−1} + per-slot u_i",
-            fontsize=8.0, color=NAVY, ha="center", va="center", linespacing=1.35)
+            "REST /enc_keys & /dec_keys (zeroized)\nDecoupled (e, s) MAC pads + bit enc cursor\nBlackout-only resync → e + 1 (0 reuse)\n1 reusable r ∈ F_{2¹²⁷−1} + per-slot u_{e,s}",
+            fontsize=7.8, color=NAVY, ha="center", va="center", linespacing=1.35)
 
     ax.annotate("", xy=(0.342, 0.75), xytext=(0.294, 0.75), arrowprops=dict(arrowstyle="->", color=NAVY, lw=1.4))
     ax.annotate("", xy=(0.686, 0.75), xytext=(0.639, 0.75), arrowprops=dict(arrowstyle="->", color=NAVY, lw=1.4))
@@ -132,7 +132,7 @@ def make_fig_architecture(out_path: str) -> None:
 
     # Bottom security summary strip inside box
     ax.text(0.50, 0.095,
-            "Wire View: Uniform 1 / 2^(24+8B) for Real & Chaff  •  Drop ⇒ Cached retransmit (0 key, 0 leak)  •  Replay/Splice ⇒ Rejected (< 2⁻¹¹⁸)",
+            "Wire View: Uniform 1 / 2^(24+8B) for Real & Chaff  •  Drop ⇒ Cached retransmit (0 key, 0 leak)  •  Replay/Splice ⇒ Rejected (< 2⁻¹¹⁸ @ 4 KB)",
             fontsize=7.0, fontweight="bold", color=SLATE, ha="center", va="center")
 
     fig.savefig(out_path, bbox_inches="tight", facecolor="white")
@@ -145,7 +145,7 @@ def make_fig_fiber_survival(out_path: str) -> None:
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.5, 4.1), facecolor="white")
     plt.subplots_adjust(wspace=0.28)
 
-    # Panel (a): Fiber range vs duty cycle
+    # Panel (a): Fiber range vs duty cycle (100% dynamically computed from superframe_m127_fiber_survival_comparison)
     smooth_duties = np.geomspace(0.0002, 1.0, 240)
     smooth_sf = superframe_m127_fiber_survival_comparison(duty_cycles=list(smooth_duties))
     sx = [float(a) * 100.0 for a in smooth_duties]
@@ -153,15 +153,16 @@ def make_fig_fiber_survival(out_path: str) -> None:
     s_el = [r["max_km_elastic_4kb_m127"] for r in smooth_sf]
     s_cp = [r["max_km_compact_m127"] for r in smooth_sf]
 
+    pts = superframe_m127_fiber_survival_comparison(duty_cycles=[0.10, 0.01, 0.0])
+    p10, p1, p0 = pts[0], pts[1], pts[2]
+
     ax1.grid(True)
     ax1.semilogx(sx, s_sf, color=TEAL, lw=2.4, label="64 KB SuperframeElastic-M127 (< 2⁻¹¹⁴)")
     ax1.semilogx(sx, s_el, color=AMBER, lw=2.0, linestyle="-.", label="4 KB ElasticOpaque-M127 (< 2⁻¹¹⁸)")
-    ax1.semilogx(sx, s_cp, color=CRIMSON, lw=2.0, linestyle="--", label="CompactOpaque-M127 (19.9 km ceiling)")
+    ax1.semilogx(sx, s_cp, color=CRIMSON, lw=2.0, linestyle="--",
+                 label=f"CompactOpaque-M127 ({p0['max_km_compact_m127']:.1f} km ceiling)")
     ax1.fill_between(sx, s_cp, s_sf, color=TEAL, alpha=0.09)
 
-    duties_pt = [0.10, 0.01]
-    pts = superframe_m127_fiber_survival_comparison(duty_cycles=duties_pt)
-    p10, p1 = pts[0], pts[1]
     ax1.plot([10.0, 1.0], [p10["max_km_superframe_64kb_m127"], p1["max_km_superframe_64kb_m127"]],
              "o", color=TEAL, ms=6.0, zorder=5)
     ax1.annotate(
@@ -172,7 +173,8 @@ def make_fig_fiber_survival(out_path: str) -> None:
         arrowprops=dict(arrowstyle="->", color=TEAL, lw=1.2),
     )
     ax1.annotate(
-        f"1% duty: {p1['max_km_superframe_64kb_m127']:.1f} km (+{p1['extra_fiber_km_superframe']:.1f} km)\nIdle ceiling: 200.6 km (+180.6 km)",
+        f"1% duty: {p1['max_km_superframe_64kb_m127']:.1f} km (+{p1['extra_fiber_km_superframe']:.1f} km)\n"
+        f"Idle ceiling: {p0['max_km_superframe_64kb_m127']:.1f} km (+{p0['extra_fiber_km_superframe']:.1f} km)",
         xy=(1.0, p1["max_km_superframe_64kb_m127"]), xytext=(0.03, 52),
         fontsize=7.8, fontweight="bold", color=TEAL,
         bbox=dict(boxstyle="round,pad=0.3", fc="#ECFDF5", ec=TEAL, lw=1.0),
@@ -193,7 +195,7 @@ def make_fig_fiber_survival(out_path: str) -> None:
     cx = np.arange(len(cats))
     w = 0.36
     b1 = ax2.bar(cx - w / 2, comp_costs, width=w, color=CRIMSON, alpha=0.85, edgecolor="#881337", lw=0.8,
-                 label="CompactOpaque-M127 (526,336 bits)")
+                 label="CompactOpaque-M127 (16×4KB: 526,336b)")
     b2 = ax2.bar(cx + w / 2, elas_costs, width=w, color=TEAL, alpha=0.90, edgecolor="#064E3B", lw=0.8,
                  label="ElasticOpaque v2 (Certified M127)")
     ax2.set_yscale("log")
@@ -206,13 +208,13 @@ def make_fig_fiber_survival(out_path: str) -> None:
         x_pos = bar.get_x() + bar.get_width() / 2 - (0.04 if idx_b == 0 else 0.0)
         ax2.text(x_pos, 526336 * 1.18, "526kb",
                  ha="center", va="bottom", fontsize=6.9, fontweight="bold", color=CRIMSON)
-    ratios = ["1.0×", "1,535×", "257×", "4,112×"]
+    ratios = ["1.0×", "1,535×", "257×", "4,112×*"]
     for idx_b, (bar, val, rat) in enumerate(zip(b2, elas_costs, ratios)):
         lbl = f"{val:,}b\n({rat})" if val < 10000 else "524kb"
         x_pos = bar.get_x() + bar.get_width() / 2 + (0.05 if idx_b in (0, 2) else 0.02)
         ax2.text(x_pos, val * 1.24, lbl,
                  ha="center", va="bottom", fontsize=6.8, fontweight="bold", color=TEAL)
-    ax2.legend(loc="upper right", fontsize=7.4, frameon=True, facecolor="white", edgecolor="#CBD5E1")
+    ax2.legend(loc="upper right", fontsize=7.2, frameon=True, facecolor="white", edgecolor="#CBD5E1")
 
     fig.savefig(out_path, bbox_inches="tight", facecolor="white")
     plt.close(fig)
@@ -223,12 +225,16 @@ def make_fig_burst_reservoir(out_path: str) -> None:
     _pub_style()
     fiber_km = 65.0
     eta = 10.0 ** (-(fiber_km * 0.2) / 10.0)
-    r_qkd_mbps = gllp_key_rate(eta=eta, delta=0.0, qber=0.01, f_ec=1.16) * 1.0e8 / 1e6  # ~1.90 Mbps
-    r_peak_mbps = 500.0 * (4096 * 8 + 24 + 127) / 1e6  # 16.46 Mbps
-    r_chaff_mbps = 500.0 * (1 + 127) / 1e6  # 0.064 Mbps
+    r_qkd_mbps = gllp_key_rate(eta=eta, delta=0.0, qber=0.01, f_ec=1.16) * 1.0e8 / 1e6
+    r_peak_mbps = 500.0 * (4096 * 8 + 24 + 127) / 1e6     # 16.4595 Mbps (Elastic 4KB active)
+    r_compact_mbps = 500.0 * (4096 * 8 + 1 + 127) / 1e6   # 16.4480 Mbps (CompactOpaque-M127)
+    r_chaff_mbps = 500.0 * (1 + 127) / 1e6                # 0.0640 Mbps (Elastic 4KB idle)
     c_max_mbit = 20.0
 
-    dt = 0.02  # 20 ms step
+    charge_rate = r_qkd_mbps - r_chaff_mbps               # +2.005 Mbps
+    compact_drain = r_qkd_mbps - r_compact_mbps           # -14.379 Mbps
+
+    dt = 0.001  # 1 ms step for exact starvation time (1.252 s -> 1.25 s)
     ts = np.arange(0.0, 14.0 + dt, dt)
     # Schedule: 0-9s idle, 9-10s FULL 100% PEAK BURST, 10-12.5s idle, 12.5-13.0s 100% PEAK BURST, 13-14s idle
     is_burst = ((ts >= 9.0) & (ts < 10.0)) | ((ts >= 12.5) & (ts < 13.0))
@@ -242,23 +248,26 @@ def make_fig_burst_reservoir(out_path: str) -> None:
     for i in range(1, len(ts)):
         demand_el = r_peak_mbps if is_burst[i] else r_chaff_mbps
         buf_elastic[i] = min(c_max_mbit, max(0.0, buf_elastic[i - 1] + (r_qkd_mbps - demand_el) * dt))
-        next_c = buf_compact[i - 1] + (r_qkd_mbps - r_peak_mbps) * dt
+        next_c = buf_compact[i - 1] + (r_qkd_mbps - r_compact_mbps) * dt
         if next_c <= 0.0 and starved_t is None:
             starved_t = ts[i]
         buf_compact[i] = max(0.0, next_c)
 
     fig, ax = plt.subplots(figsize=(10.0, 3.6), facecolor="white")
     ax.grid(True)
-    ax.axvspan(9.0, 10.0, color="#DBEAFE", alpha=0.55, label="100% Full-Wire Peak Burst (16.46 Mbps > 1.90 Mbps QKD!)")
+    ax.axvspan(9.0, 10.0, color="#DBEAFE", alpha=0.55,
+               label=f"100% Full-Wire Peak Burst ({r_peak_mbps:.2f} Mbps > {r_qkd_mbps:.2f} Mbps QKD!)")
     ax.axvspan(12.5, 13.0, color="#DBEAFE", alpha=0.55)
 
     ax.plot(ts, buf_elastic, color=TEAL, lw=2.5, label="ElasticOpaque-QKD v2 Reservoir (starts empty at 0 Mbit)")
-    ax.plot(ts, buf_compact, color=CRIMSON, lw=2.2, linestyle="--", label="CompactOpaque-M127 Reservoir (starts 90% full at 18 Mbit)")
+    ax.plot(ts, buf_compact, color=CRIMSON, lw=2.2, linestyle="--",
+            label="CompactOpaque-M127 Reservoir (starts 90% full at 18 Mbit)")
 
     if starved_t is not None:
         ax.plot([starved_t], [0.0], "X", color=CRIMSON, ms=8.5, zorder=6)
         ax.annotate(
-            f"CompactOpaque STARVES at t = {starved_t:.2f} s\n(drains −14.6 Mbps even while IDLE!)",
+            f"CompactOpaque STARVES at t = {starved_t:.2f} s\n"
+            f"(drains {compact_drain:.2f} Mbps even while IDLE!)",
             xy=(starved_t, 0.3), xytext=(2.4, 5.2),
             fontsize=8.3, fontweight="bold", color=CRIMSON,
             bbox=dict(boxstyle="round,pad=0.35", fc="#FFF1F2", ec=CRIMSON, lw=1.0),
@@ -266,14 +275,14 @@ def make_fig_burst_reservoir(out_path: str) -> None:
         )
 
     ax.annotate(
-        "Charges +1.83 Mbps while idle\n(0-bit wire & QKD-control leak!)",
+        f"Charges +{charge_rate:.3f} Mbps while idle\n(0-bit wire & QKD-control leak!)",
         xy=(5.5, buf_elastic[int(5.5 / dt)]), xytext=(4.3, 15.2),
         fontsize=8.2, fontweight="bold", color=TEAL,
         bbox=dict(boxstyle="round,pad=0.35", fc="#ECFDF5", ec=TEAL, lw=1.0),
         arrowprops=dict(arrowstyle="->", color=TEAL, lw=1.3),
     )
     ax.annotate(
-        "Survives 100%-peak 16.46 Mbps\nburst ABOVE fiber QKD rate!",
+        f"Survives 100%-peak {r_peak_mbps:.2f} Mbps\nburst ABOVE fiber QKD rate!",
         xy=(10.0, buf_elastic[int(10.0 / dt)]), xytext=(9.45, 14.8),
         fontsize=7.9, fontweight="bold", color=BLUE,
         bbox=dict(boxstyle="round,pad=0.32", fc="#EFF6FF", ec=BLUE, lw=1.0),
@@ -282,9 +291,11 @@ def make_fig_burst_reservoir(out_path: str) -> None:
 
     ax.set_xlim(0, 14.0)
     ax.set_ylim(-0.8, 22.0)
-    ax.set_xlabel("Time (seconds) on 65 km Telecom Fiber (R_QKD = 1.90 Mbps vs Peak Wire = 16.46 Mbps)", fontweight="bold")
+    ax.set_xlabel(f"Time (seconds) on 65 km Telecom Fiber (R_QKD = {r_qkd_mbps:.2f} Mbps vs Peak Wire = {r_peak_mbps:.2f} Mbps)",
+                  fontweight="bold")
     ax.set_ylabel("Local QKD Key Reservoir (Mbit)", fontweight="bold")
-    ax.set_title("Physical Separation #2: Super-Link-Rate Burst Survival via Decoupled Constant-Rate QKD Reservoir", fontweight="bold", pad=8)
+    ax.set_title("Physical Separation #2: Super-Link-Rate Burst Survival via Decoupled Constant-Rate QKD Reservoir",
+                 fontweight="bold", pad=8)
     ax.legend(loc="lower right", fontsize=7.9, frameon=True, facecolor="white", edgecolor="#CBD5E1")
 
     fig.savefig(out_path, bbox_inches="tight", facecolor="white")
@@ -296,6 +307,12 @@ def make_fig_throughput_ct(lean_report: dict, out_path: str) -> None:
     _pub_style()
     c_eng = lean_report["multigbps_c_engine"]
     rows = c_eng["elastic_opaque_v2_m127_benchmarks"]
+    ct_aud = c_eng["constant_time_audit_v2_4kb"]
+    lean_4kb = next(
+        r for r in lean_report["native_lean_engine"]["compact_opaque_same_cpu_benchmarks"]
+        if r["payload_bytes"] == 4096
+    )
+    c_4kb = next(r for r in rows if r["payload_bytes"] == 4096)
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.5, 4.0), facecolor="white")
     plt.subplots_adjust(wspace=0.40)
@@ -309,49 +326,63 @@ def make_fig_throughput_ct(lean_report: dict, out_path: str) -> None:
     enc_g = [r["v2_m127_encrypt_gbps"] for r in rows]
     rt_g = [r["v2_m127_roundtrip_gbps"] for r in rows]
 
-    b1 = ax1.bar(x - w, mac_g, width=w, color=TEAL, edgecolor="#064E3B", lw=0.7, label="4-Way M127 AAD MAC (67.5 Gbps)")
-    b2 = ax1.bar(x, enc_g, width=w, color=BLUE, edgecolor="#1E3A8A", lw=0.7, label="CT v2 Encrypt+M127 (35.1 Gbps)")
-    b3 = ax1.bar(x + w, rt_g, width=w, color=PURPLE, edgecolor="#4C1D95", lw=0.7, label="CT v2 Round-Trip (17.6 Gbps)")
-    ax1.set_ylim(0, 86)
+    b1 = ax1.bar(x - w, mac_g, width=w, color=TEAL, edgecolor="#064E3B", lw=0.7,
+                 label=f"4-Way M127 AAD MAC ({max(mac_g):.1f} Gbps)")
+    b2 = ax1.bar(x, enc_g, width=w, color=BLUE, edgecolor="#1E3A8A", lw=0.7,
+                 label=f"CT v2 Encrypt+M127 ({max(enc_g):.1f} Gbps)")
+    b3 = ax1.bar(x + w, rt_g, width=w, color=PURPLE, edgecolor="#4C1D95", lw=0.7,
+                 label=f"CT v2 Round-Trip ({max(rt_g):.1f} Gbps)")
+    ax1.set_ylim(0, 88)
     ax1.set_xticks(x)
     ax1.set_xticklabels(labels, fontsize=8.5, fontweight="bold")
     ax1.set_ylabel("Single-Core Throughput (Gbps)", fontweight="bold")
     ax1.set_title("(a) Single-Core Throughput (Certified 2¹²⁷−1)", fontweight="bold", pad=8)
     for bar, val in zip(b1, mac_g):
-        ax1.text(bar.get_x() + bar.get_width() / 2, val + 1.5, f"{val:.1f}", ha="center", va="bottom", fontsize=6.4, fontweight="bold", color=TEAL)
+        ax1.text(bar.get_x() + bar.get_width() / 2 - 0.02, val + 1.4, f"{val:.1f}", ha="center", va="bottom",
+                 fontsize=6.1, fontweight="bold", color=TEAL)
     for bar, val in zip(b2, enc_g):
-        ax1.text(bar.get_x() + bar.get_width() / 2, val + 1.5, f"{val:.1f}", ha="center", va="bottom", fontsize=6.4, fontweight="bold", color=BLUE)
+        ax1.text(bar.get_x() + bar.get_width() / 2 + 0.02, val + 1.4, f"{val:.1f}", ha="center", va="bottom",
+                 fontsize=6.1, fontweight="bold", color=BLUE)
     for bar, val in zip(b3, rt_g):
-        ax1.text(bar.get_x() + bar.get_width() / 2, val + 1.5, f"{val:.1f}", ha="center", va="bottom", fontsize=6.4, fontweight="bold", color=PURPLE)
+        ax1.text(bar.get_x() + bar.get_width() / 2 + 0.04, val + 1.4, f"{val:.1f}", ha="center", va="bottom",
+                 fontsize=6.1, fontweight="bold", color=PURPLE)
     ax1.legend(loc="upper left", fontsize=7.3, frameon=True, facecolor="white", edgecolor="#CBD5E1")
 
-    # Panel (b): Speed ladder on 4 KB frames
+    # Panel (b): Speed ladder on 4 KB frames (100% dynamically sourced from lean_verify_report.json!)
     ax2.grid(True, axis="x")
     stages = [
-        "Python Ref\n(4 KB RT)",
-        "Compiled Lean 4\n(qkd_engine)",
+        "Python Ref\n(Compact-M61 RT)",
+        "Compiled Lean 4\n(qkd_engine M61)",
         "CT C v2 RT\n(M127 AAD)",
         "CT C v2 Enc\n(+ M127 AAD)",
         "4-Way M127\nAAD MAC Only",
     ]
-    mbps = [3.27, 9.80, 17200.0, 33890.0, 62160.0]
+    mbps = [
+        lean_4kb["python_mbps"],
+        lean_4kb["lean_mbps"],
+        c_4kb["v2_m127_roundtrip_gbps"] * 1000.0,
+        c_4kb["v2_m127_encrypt_gbps"] * 1000.0,
+        c_4kb["m127_4way_aad_mac_gbps"] * 1000.0,
+    ]
     cols = [SLATE, AMBER, PURPLE, BLUE, TEAL]
     yp = np.arange(len(stages))
     bars = ax2.barh(yp, mbps, height=0.56, color=cols, edgecolor=NAVY, lw=0.7)
     ax2.set_xscale("log")
     ax2.set_xlim(1, 2.2e6)
     ax2.set_yticks(yp)
-    ax2.set_yticklabels(stages, fontsize=8.0, fontweight="bold")
+    ax2.set_yticklabels(stages, fontsize=7.9, fontweight="bold")
     ax2.set_xlabel("Throughput on 4 KB Frames (Mbps, log scale)", fontweight="bold")
     ax2.set_title("(b) Spec-to-Hardware Speed Ladder & CT Audit", fontweight="bold", pad=8)
     for bar, v in zip(bars, mbps):
-        lbl = f"{v:.1f} Mbps" if v < 1000 else f"{v/1000:.2f} Gbps"
-        ax2.text(v * 1.25, bar.get_y() + bar.get_height() / 2, lbl, va="center", ha="left", fontsize=8.0, fontweight="bold", color=NAVY)
+        lbl = f"{v:.2f} Mbps" if v < 1000 else f"{v/1000:.2f} Gbps"
+        ax2.text(v * 1.25, bar.get_y() + bar.get_height() / 2, lbl, va="center", ha="left",
+                 fontsize=7.9, fontweight="bold", color=NAVY)
 
     ax2.text(
         0.97, 0.08,
-        "ARM64 Disassembly Audit:\n0 secret branches / csel\nDudect (152k/cls): |t| = 1.12",
-        transform=ax2.transAxes, ha="right", va="bottom", fontsize=7.4, fontweight="bold", color=TEAL,
+        f"ARM64 Disassembly Audit:\n0 secret branches (CT csetm)\n"
+        f"Dudect (152k/cls): |t| = {abs(ct_aud['welch_t_stat']):.2f}",
+        transform=ax2.transAxes, ha="right", va="bottom", fontsize=7.3, fontweight="bold", color=TEAL,
         bbox=dict(boxstyle="round,pad=0.35", fc="#ECFDF5", ec=TEAL, lw=0.9),
     )
 

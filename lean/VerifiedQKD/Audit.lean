@@ -111,6 +111,7 @@ import VerifiedQKD.ResilientElastic
 #print axioms VerifiedQKD.ElasticOpaque.kraft_inequality_prefix_free
 #print axioms VerifiedQKD.ElasticOpaque.randomized_per_length_key_lower_bound
 #print axioms VerifiedQKD.ElasticOpaque.elastic_kraft_key_lower_bound
+#print axioms VerifiedQKD.ElasticOpaque.online_cipher_elastic_kraft_converse
 #print axioms VerifiedQKD.ElasticOpaque.decode_encode_natBits
 #print axioms VerifiedQKD.ElasticOpaque.elastic_opaque_roundtrip
 #print axioms VerifiedQKD.ElasticOpaque.flatten_elasticEncrypt_eq_otp
@@ -144,7 +145,13 @@ import VerifiedQKD.ResilientElastic
 #print axioms VerifiedQKD.ResilientElastic.cache_retransmit_zero_leakage
 #print axioms VerifiedQKD.ResilientElastic.epoch_resync_disjoint_slices
 #print axioms VerifiedQKD.ResilientElastic.tvDist_prodBitDist_left_indep
+#print axioms VerifiedQKD.ResilientElastic.tvDist_prodBitDist_right_indep
+#print axioms VerifiedQKD.ResilientElastic.pushforward_blendMask_uniform
+#print axioms VerifiedQKD.ResilientElastic.elastic_encrypt_shared_local_exact_indist
+#print axioms VerifiedQKD.ResilientElastic.elastic_encrypt_shared_local_imperfect_indist
 #print axioms VerifiedQKD.ResilientElastic.qkd_control_channel_zero_leakage
+#print axioms VerifiedQKD.ResilientElastic.cache_retransmit_zero_leakage_elastic
 #print axioms VerifiedQKD.ResilientElastic.elastic_super_rate_burst_survival
 #print axioms VerifiedQKD.ResilientElastic.superframe_beats_single_slot_mac_floor
 #print axioms VerifiedQKD.ResilientElastic.verified_64kb_superframe_m127_savings
+#print axioms VerifiedQKD.ResilientElastic.composable_elastic_v2_security

@@ -537,18 +537,33 @@ def test_elastic_kraft_fiber_survival_separation():
 
 def test_live_etsi_qkd_014_elastic_session():
     """Live localhost ETSI GS QKD 014 KME REST servers + 50%-loss BB84 + Hardened M127 AAD C ElasticOpaque."""
-    from verified_qkd.etsi014 import run_etsi014_elastic_demo
+    from verified_qkd.etsi014 import BitKeyCursor, run_etsi014_elastic_demo
 
     res = run_etsi014_elastic_demo(n_pulses=160_000, loss_rate=0.50, cap_bytes=512, seed=2026)
+    assert res["slot_capacity_bytes"] == 512
     assert res["single_use_zeroization_enforced"] is True
     assert res["all_frames_recovered_losslessly"] is True
     assert res["alice_bob_key_pointers_synced"] is True
+    assert res["mac_pads_decoupled_by_epoch_seq"] is True
+    assert res["actual_enc_bit_cursor_consumed"] == 4383
+    assert res["elastic_qkd_bits_consumed"] == 4383 + 127 + 10 * 127
     assert res["tamper_1bit_rejected"] is True
     assert res["replay_attack_rejected"] is True
     assert res["cross_epoch_splice_rejected"] is True
     assert res["drop_cache_retransmit_recovered"] is True
     assert res["hard_blackout_epoch_resync_ok"] is True
     assert res["qkd_key_saved_vs_compact_pct"] > 70.0
+
+    # Verify BitKeyCursor strict bit-disjointness when chaff precedes real frames (LSB bit 0 = flag)
+    cur = BitKeyCursor(bytes([0b10110101, 0b01001110, 0xAA, 0x55, 0xF0]))
+    b0 = cur.peek_bytes(1)[0]
+    assert (b0 & 1) == 1  # bit 0 of byte 0
+    cur.advance_bits(1)
+    b1 = cur.peek_bytes(1)[0]
+    assert (b1 & 1) == 0  # bit 1 of byte 0 (bit 0 never reused!)
+    cur.advance_bits(1)
+    b2 = cur.peek_bytes(1)[0]
+    assert (b2 & 1) == 1  # bit 2 of byte 0
 
 
 def test_elastic_v2_m127_aad_c_vs_python_and_64kb_superframe():
@@ -659,7 +674,8 @@ def test_superframe_m127_fiber_and_super_rate_burst_reservoir():
 
 def test_arm64_constant_time_disassembly_zero_secret_branches():
     """Static binary audit: verify compiled ARM64 machine code of v2 CT encrypt/decrypt has
-    ZERO secret-dependent branches (only the 4 public cap_bytes loop-bound branches)."""
+    ZERO secret-dependent conditional branch instructions (only the 4 public cap_bytes
+    loop-bound branches; constant-time csetm/ccmp/cset dataflow instructions are allowed)."""
     import platform
     import re
     import subprocess
@@ -674,8 +690,8 @@ def test_arm64_constant_time_disassembly_zero_secret_branches():
         start = out.index(sym)
         end = out.find("\n_", start + 1)
         block = out[start : end if end != -1 else None]
-        branches = [l for l in block.splitlines() if re.search(r"\t(b\.|cbz|cbnz|tbz|tbnz|csel)\b", l)]
-        # Strictly <= 4 branches (the 2 public cap_bytes loop entry/back-edge pairs) — ZERO secret branches!
+        branches = [l for l in block.splitlines() if re.search(r"\t(b\.|cbz|cbnz|tbz|tbnz)\b", l)]
+        # Strictly <= 4 conditional branches (public cap_bytes loop entry/back-edge) — ZERO secret branches!
         assert len(branches) <= 4, f"Unexpected branches in {sym}: {branches}"
 
 

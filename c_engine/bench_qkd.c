@@ -78,6 +78,18 @@ static qkd_u128_t ref_serial_m127_aad_mac(
     return out;
 }
 
+static qkd_u128_t sample_m127_lt(uint64_t *rng) {
+    for (;;) {
+        uint64_t lo = xorshift64(rng);
+        uint64_t hi = xorshift64(rng) & 0x7FFFFFFFFFFFFFFFULL;
+        /* Strictly < 2^127 - 1 (reject 0x7FFF...FFFF, 0xFFFF...FFFF) */
+        if (!(lo == 0xFFFFFFFFFFFFFFFFULL && hi == 0x7FFFFFFFFFFFFFFFULL)) {
+            qkd_u128_t v = {lo, hi};
+            return v;
+        }
+    }
+}
+
 static int verify_all_horner_differential(void) {
     uint64_t rng = 0xDEADBEEFCAFEBABEULL;
     uint64_t words61[601];
@@ -85,8 +97,33 @@ static int verify_all_horner_differential(void) {
 
     uint64_t r61 = (xorshift64(&rng) % (QKD_MERSENNE_61 - 2)) + 1;
     uint64_t pad61 = xorshift64(&rng) % QKD_MERSENNE_61;
-    qkd_u128_t r127 = {xorshift64(&rng), xorshift64(&rng) & 0x7FFFFFFFFFFFFFFFULL};
-    qkd_u128_t pad127 = {xorshift64(&rng), xorshift64(&rng) & 0x7FFFFFFFFFFFFFFFULL};
+    qkd_u128_t r127 = sample_m127_lt(&rng);
+    qkd_u128_t pad127 = sample_m127_lt(&rng);
+
+    /* First verify qkd_mersenne127_fma against independent bit-by-bit modular arithmetic
+     * on 500 random triples INCLUDING exact boundary w = r = acc = M127 - 1! */
+    qkd_u128_t m127_max = {0xFFFFFFFFFFFFFFFEULL, 0x7FFFFFFFFFFFFFFFULL};
+    {
+        qkd_u128_t got_b = qkd_mersenne127_fma(m127_max, m127_max, m127_max);
+        __uint128_t mm = (((__uint128_t)m127_max.hi) << 64) | m127_max.lo;
+        __uint128_t exp_b = ref_m127_add(mm, ref_m127_mul_bitbybit(mm, mm));
+        if (got_b.lo != (uint64_t)exp_b || got_b.hi != (uint64_t)(exp_b >> 64)) {
+            fprintf(stderr, "M127 FMA BOUNDARY MISMATCH!\n");
+            return 0;
+        }
+        for (int t = 0; t < 500; ++t) {
+            qkd_u128_t w = sample_m127_lt(&rng), rv = sample_m127_lt(&rng), av = sample_m127_lt(&rng);
+            qkd_u128_t got = qkd_mersenne127_fma(w, rv, av);
+            __uint128_t ww = (((__uint128_t)w.hi) << 64) | w.lo;
+            __uint128_t rr = (((__uint128_t)rv.hi) << 64) | rv.lo;
+            __uint128_t aa = (((__uint128_t)av.hi) << 64) | av.lo;
+            __uint128_t exp = ref_m127_add(ww, ref_m127_mul_bitbybit(rr, aa));
+            if (got.lo != (uint64_t)exp || got.hi != (uint64_t)(exp >> 64)) {
+                fprintf(stderr, "M127 FMA RANDOM MISMATCH at t=%d!\n", t);
+                return 0;
+            }
+        }
+    }
 
     for (size_t i = 0; i < 601; ++i) {
         words61[i] = xorshift64(&rng) & ((1ULL << 60) - 1ULL);
@@ -94,6 +131,7 @@ static int verify_all_horner_differential(void) {
         words127[i].hi = xorshift64(&rng) & ((1ULL << 56) - 1ULL);
     }
 
+    /* Check ALL 601 lengths (k = 0..600) for M61 4-way, M61 8-way, AND M127 4-way AAD! */
     for (size_t k = 0; k <= 600; ++k) {
         uint64_t ref61 = ref_serial_m61_mac(words61, k, r61, pad61);
         uint64_t h4 = qkd_horner4_mac_words(words61, k, r61, pad61);
@@ -103,16 +141,13 @@ static int verify_all_horner_differential(void) {
                     k, (unsigned long long)ref61, (unsigned long long)h4, (unsigned long long)h8);
             return 0;
         }
-        /* Check M127 bit-by-bit reference on k = 0..160 and step 20 up to 600 */
-        if (k <= 160 || (k % 20 == 0)) {
-            uint64_t ep = 42 + k;
-            uint64_t sq = 10000 + k * 7;
-            qkd_u128_t ref127 = ref_serial_m127_aad_mac(ep, sq, words127, k, r127, pad127);
-            qkd_u128_t got127 = qkd_horner4_m127_mac_aad_words(ep, sq, words127, k, r127, pad127);
-            if (ref127.lo != got127.lo || ref127.hi != got127.hi) {
-                fprintf(stderr, "M127 MISMATCH at k=%zu!\n", k);
-                return 0;
-            }
+        uint64_t ep = 42 + k;
+        uint64_t sq = 10000 + k * 7;
+        qkd_u128_t ref127 = ref_serial_m127_aad_mac(ep, sq, words127, k, r127, pad127);
+        qkd_u128_t got127 = qkd_horner4_m127_mac_aad_words(ep, sq, words127, k, r127, pad127);
+        if (ref127.lo != got127.lo || ref127.hi != got127.hi) {
+            fprintf(stderr, "M127 MISMATCH at k=%zu!\n", k);
+            return 0;
         }
     }
     return 1;
@@ -324,16 +359,24 @@ static void benchmark_postproc(void) {
     uint8_t *alice = (uint8_t *)malloc(n);
     uint8_t *bob0  = (uint8_t *)malloc(n);
     uint8_t *bob   = (uint8_t *)malloc(n);
+    /* Pseudorandom 2% QBER errors (82 randomly shuffled positions in 4096 bits, 5 rounds!) */
+    size_t idx_perm[4096];
     for (size_t i = 0; i < n; ++i) {
         alice[i] = (uint8_t)(xorshift64(&rng) & 1U);
-        bob0[i]  = alice[i] ^ (uint8_t)((i % 50) == 0 ? 1U : 0U);
+        bob0[i] = alice[i];
+        idx_perm[i] = i;
+    }
+    for (size_t i = 0; i < 82; ++i) {
+        size_t j = i + (size_t)(xorshift64(&rng) % (n - i));
+        size_t tmp = idx_perm[i]; idx_perm[i] = idx_perm[j]; idx_perm[j] = tmp;
+        bob0[idx_perm[i]] ^= 1U;
     }
     size_t resid = 999, leak = 0;
     size_t iters = 1000;
     uint64_t t0 = now_ns();
     for (size_t k = 0; k < iters; ++k) {
         memcpy(bob, bob0, n);
-        leak = qkd_cascade_reconcile_c(alice, bob, n, 4, 16, &resid);
+        leak = qkd_cascade_reconcile_c(alice, bob, n, 5, 16, &resid);
     }
     uint64_t t1 = now_ns();
     double cascade_us = (double)(t1 - t0) / (double)iters / 1000.0;

@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use ElasticOpaque-QKD, our Lean 4 formalization, or the constant-time Mersenne-127 QKD engine, please cite this work."
-title: "ElasticOpaque-QKD: Breaking Shannon's Deterministic Key Barrier for Traffic-Hiding Quantum Key Distribution with Machine-Checked Lean 4 Proofs and a 67.5 Gbps Constant-Time Engine"
+title: "ElasticOpaque-QKD: Breaking Shannon's Deterministic Key Barrier for Traffic-Hiding Quantum Key Distribution with Machine-Checked Lean 4 Proofs and a 68.9 Gbps Constant-Time Engine"
 type: software
 authors:
   - family-names: "Hou"

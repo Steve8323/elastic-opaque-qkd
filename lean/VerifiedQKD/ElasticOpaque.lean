@@ -526,6 +526,84 @@ theorem elastic_kraft_key_lower_bound (B : Nat)
       exact hpart B (Nat.le_refl B) (allMsgLe B) (allMsgLe_nodup B) hmem_all
   exact hsum_eq ▸ hkraft
 
+/--
+  **CIPHER-LEVEL ELASTIC KRAFT–SHANNON CONVERSE (`online_cipher_elastic_kraft_converse`)**:
+  Derives ALL hypotheses of `elastic_kraft_key_lower_bound` (`keyOf`, injectivity, global
+  prefix-freeness, AND `∀ ℓ ≤ B, ℓ ≤ L_real ℓ`) directly from ANY online randomized cipher
+  `enc : Option (MsgLe B) → List Bool → R → C` satisfying:
+    1. **Zero-leakage reachability (`hreach`)**: every input `x` (chaff or any `|m| ≤ B`)
+       can produce target wire ciphertext `c₀` using a shared key prefix of its assigned length
+       `L(x)` and some local randomness `r : R`;
+    2. **Online unique prefix decodability (`honline`)**: Bob decodes `c₀` uniquely from the
+       shared key tape alone (no cleartext length header!), so no two distinct inputs `x₁ ≠ x₂`
+       can produce `c₀` under prefixes of the same shared key tape (`IsPrefix k₁ k₂ → x₁ = x₂`).
+-/
+theorem online_cipher_elastic_kraft_converse {C R : Type} (B : Nat)
+    (L_chaff : Nat) (L_real : Nat → Nat)
+    (enc : Option (MsgLe B) → List Bool → R → C) (c₀ : C)
+    (hreach : ∀ x : Option (MsgLe B),
+      ∃ k : List Bool, ∃ r : R,
+        k.length = (match x with | none => L_chaff | some m => L_real m.bits.length) ∧
+        enc x k r = c₀)
+    (honline : ∀ x₁ x₂ k₁ k₂ r₁ r₂,
+      k₁.length = (match x₁ with | none => L_chaff | some m => L_real m.bits.length) →
+      k₂.length = (match x₂ with | none => L_chaff | some m => L_real m.bits.length) →
+      enc x₁ k₁ r₁ = c₀ → enc x₂ k₂ r₂ = c₀ → IsPrefix k₁ k₂ → x₁ = x₂) :
+    (∀ ℓ, ℓ ≤ B → ℓ ≤ L_real ℓ) ∧
+    (1 : Q) / ofNat (2 ^ L_chaff) +
+      sumQ ((List.range (B + 1)).map fun ℓ => (1 : Q) / ofNat (2 ^ (L_real ℓ - ℓ))) ≤ 1 := by
+  -- Extract witness shared-key prefix `keyOf x` and local randomness `rOf x` for every input `x`
+  let keyOf : Option (MsgLe B) → List Bool := fun x => (hreach x).choose
+  let rOf : Option (MsgLe B) → R := fun x => (hreach x).choose_spec.choose
+  have hspec : ∀ x : Option (MsgLe B),
+      (keyOf x).length = (match x with | none => L_chaff | some m => L_real m.bits.length) ∧
+      enc x (keyOf x) (rOf x) = c₀ :=
+    fun x => (hreach x).choose_spec.choose_spec
+  have hpf_all : ∀ x₁ x₂, IsPrefix (keyOf x₁) (keyOf x₂) → x₁ = x₂ := by
+    intro x₁ x₂ hpre
+    exact honline x₁ x₂ (keyOf x₁) (keyOf x₂) (rOf x₁) (rOf x₂)
+      (hspec x₁).1 (hspec x₂).1 (hspec x₁).2 (hspec x₂).2 hpre
+  have hinj : ∀ x₁ x₂, keyOf x₁ = keyOf x₂ → x₁ = x₂ := by
+    intro x₁ x₂ heq
+    exact hpf_all x₁ x₂ ⟨[], by simp [heq]⟩
+  -- Derive `ℓ ≤ L_real ℓ` directly from injectivity of `keyOf` on `2^ℓ` messages of length `ℓ`!
+  have hge : ∀ ℓ, ℓ ≤ B → ℓ ≤ L_real ℓ := by
+    intro ℓ hℓ
+    let toKeyVec : (Fin ℓ → Bool) → (Fin (L_real ℓ) → Bool) := fun v =>
+      let m : MsgLe B := ⟨List.ofFn v, by simp [hℓ]⟩
+      let k := keyOf (some m)
+      have hklen : k.length = L_real ℓ := by
+        have h1 := (hspec (some m)).1
+        simpa [m] using h1
+      fun i => k[i.val]'(by omega)
+    have hvec_inj : ∀ v₁ v₂ : Fin ℓ → Bool, toKeyVec v₁ = toKeyVec v₂ → v₁ = v₂ := by
+      intro v₁ v₂ hEq
+      let m₁ : MsgLe B := ⟨List.ofFn v₁, by simp [hℓ]⟩
+      let m₂ : MsgLe B := ⟨List.ofFn v₂, by simp [hℓ]⟩
+      have hk1 : (keyOf (some m₁)).length = L_real ℓ := by simpa [m₁] using (hspec (some m₁)).1
+      have hk2 : (keyOf (some m₂)).length = L_real ℓ := by simpa [m₂] using (hspec (some m₂)).1
+      have hkey_eq : keyOf (some m₁) = keyOf (some m₂) := by
+        apply List.ext_getElem (by omega)
+        intro i h1 h2
+        have := congrFun hEq ⟨i, by omega⟩
+        simpa [toKeyVec, m₁, m₂] using this
+      have hm_eq : m₁ = m₂ := Option.some.inj (hinj (some m₁) (some m₂) hkey_eq)
+      have hbits_eq : List.ofFn v₁ = List.ofFn v₂ := congrArg MsgLe.bits hm_eq
+      funext i
+      have hget := congrArg (fun l => l[i.val]?) hbits_eq
+      simpa [List.getElem?_eq_getElem] using hget
+    have hle := length_le_of_inj_mem (allVecs ℓ) (allVecs (L_real ℓ)) toKeyVec
+      (allVecs_nodup ℓ) (fun a₁ _ a₂ _ h => hvec_inj a₁ a₂ h) (fun a _ => mem_allVecs _)
+    rw [allVecs_length, allVecs_length] at hle
+    by_cases hle' : ℓ ≤ L_real ℓ
+    · exact hle'
+    · exfalso
+      have hgt : L_real ℓ < ℓ := by omega
+      have hpow_lt : 2 ^ L_real ℓ < 2 ^ ℓ := Nat.pow_lt_pow_right (by omega) hgt
+      omega
+  exact ⟨hge, elastic_kraft_key_lower_bound B L_chaff L_real hge keyOf hinj hpf_all
+    (hspec none).1 (fun m => (hspec (some m)).1)⟩
+
 /-! ### Part 3: Constructive `ElasticOpaque-QKD` Protocol (1-Bit Chaff + Local-QRNG Padding) -/
 
 /-- Encode a natural number `n < 2^h` into `h` bits (LSB-first). -/

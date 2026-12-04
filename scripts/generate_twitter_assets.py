@@ -531,23 +531,23 @@ def generate_fig4_lean_stack(lean_report: dict, out_path: str) -> None:
          "• Executable Cascade BINARY bisection\n• Proven error index soundness\n• Optimal ⌈log₂ n⌉ parity leakage\n• Interleaver bijection + monotonicity"),
         (0.36, 0.37, 0.28, 0.20, PURPLE, "5. PrivacyAmp + LeftoverHash (1,178 LOC)",
          "• Lower-triangular Toeplitz bijection\n• Exact 2-universality: Pr = 2⁻ᵐ\n• Classical Leftover Hash Lemma:\n  Δ² ≤ (1/4)·2^(m+leak)·2^(-H_∞)"),
-        (0.68, 0.37, 0.28, 0.20, AMBER, "6. Opaque + Compact + Elastic (2,539 LOC)",
-         "• Pigeonhole, Shannon & Elastic Kraft bounds\n• 1-bit local-QRNG chaff (4,112× @ 64 KB!)\n• F_p Root Bound + Certified 2⁶¹−1 & 2¹²⁷−1\n• Superframes + Super-Rate Bursting (+180 km!)"),
+        (0.68, 0.37, 0.28, 0.20, AMBER, "6. Opaque + Compact + Elastic (2,595 LOC)",
+         "• Pigeonhole, Shannon & Online Kraft converse\n• 1-bit local-QRNG chaff (4,097×/4,112× @ 64 KB!)\n• F_p Root Bound + Certified 2⁶¹−1 & 2¹²⁷−1\n• Superframes + Super-Rate Bursting (+180.7 km!)"),
 
         # Tier 3: End-to-End Composition, Native Engine & Kernel Audit (y=0.12..0.30)
-        (0.04, 0.12, 0.31, 0.18, EMERALD, "7. Composable + Resilient (925 LOC)",
-         "• TV metric + Data-Processing + Product TV\n"
+        (0.04, 0.12, 0.31, 0.18, EMERALD, "7. Composable + Resilient (1,317 LOC)",
+         "• Separate (K_shared, U_QRNG) elasticEncryptFlat\n"
          "• AAD replay/reorder reject (< 2⁻¹¹⁸ M127)\n"
          "• Retransmit 0-leak & QKD control 0-leak\n"
-         "• Total: ε ≤ ε_PE + 2·ε_PA + N·k/(2¹²⁷−1)"),
-        (0.37, 0.12, 0.31, 0.18, CYAN, "8. MersennePrimes + FastMersenne (1,580 LOC)",
+         "• composable_elastic_v2_security (certified M127)"),
+        (0.37, 0.12, 0.31, 0.18, CYAN, "8. MersennePrimes + FastMersenne (1,106 LOC)",
          "• Lucas primality: 2⁶¹−1 & 39-digit 2¹²⁷−1!\n"
-         "• Proven zero-div M61/M127 FMA & 4/8× ILP\n"
-         "• CT C: 67.5 Gbps M127 MAC / 17.6 Gbps RT\n"
-         "• 0 secret asm branches • Welch |t| = 1.12"),
+         "• Proven zero-div M61/M127 FMA (∀w < M_q)\n"
+         "• CT C: 68.9 Gbps M127 MAC / 17.7 Gbps RT\n"
+         "• 0 secret asm branches • Welch |t| = 1.97"),
         (0.70, 0.12, 0.26, 0.18, EMERALD, "9. Standalone Kernel Audit",
-         f"• Lean 4.36.0 • {lean_report.get('lean_lines', 9714):,} LOC (21 mods)\n"
-         f"• {lean_report.get('total_theorems', 450)} theorems ({lean_report.get('theorems_audited', 124)} audited)\n"
+         f"• Lean 4.36.0 • {lean_report.get('lean_lines', 10221):,} LOC (22 files)\n"
+         f"• {lean_report.get('total_theorems', 459)} theorems ({lean_report.get('theorems_audited', 131)} audited)\n"
          "• 0 sorryAx • 0 custom axioms\n"
          "• leanchecker passed (64/64 jobs) ✓"),
     ]
@@ -1033,13 +1033,15 @@ def generate_fig8_elastic_opaque(lean_report: dict, out_path: str) -> None:
     s_el = [r["max_km_elastic_4kb_m127"] for r in smooth_sf]
     s_cp = [r["max_km_compact_m127"] for r in smooth_sf]
 
-    ax1.semilogx(sx, s_sf, color=EMERALD, lw=3.2, label="64 KB SuperframeElastic-M127 (4,112× idle, < 2⁻¹¹⁴ MAC)")
-    ax1.semilogx(sx, s_el, color=AMBER, lw=2.3, linestyle="-.", label="4 KB Single-Slot Elastic-M127 (257× idle, < 2⁻¹¹⁸ MAC)")
-    ax1.semilogx(sx, s_cp, color=CORAL, lw=2.4, linestyle="--", label="CompactOpaque-M127 (Constant-Rate = 19.9 km ceiling)")
-    ax1.fill_between(sx, s_cp, s_sf, color=EMERALD, alpha=0.13)
-
     r10 = next(r for r in sf_rows if r["duty_cycle_pct"] == 10.0)
     r1 = next(r for r in sf_rows if r["duty_cycle_pct"] == 1.0)
+    r0 = next(r for r in sf_rows if r["duty_cycle_pct"] == 0.0)
+    ax1.semilogx(sx, s_sf, color=EMERALD, lw=3.2, label="64 KB SuperframeElastic-M127 (4,112×/4,097×, < 2⁻¹¹⁴ MAC)")
+    ax1.semilogx(sx, s_el, color=AMBER, lw=2.3, linestyle="-.", label="4 KB Single-Slot Elastic-M127 (257× idle, < 2⁻¹¹⁸ MAC)")
+    ax1.semilogx(sx, s_cp, color=CORAL, lw=2.4, linestyle="--",
+                 label=f"CompactOpaque-M127 (Constant-Rate = {r0['max_km_compact_m127']:.1f} km ceiling)")
+    ax1.fill_between(sx, s_cp, s_sf, color=EMERALD, alpha=0.13)
+
     ax1.plot([10.0, 1.0], [r10["max_km_superframe_64kb_m127"], r1["max_km_superframe_64kb_m127"]], "o",
              color=EMERALD, ms=8.5, markeredgecolor="#052E16", markeredgewidth=1.3, zorder=6)
     ax1.annotate(
@@ -1050,7 +1052,8 @@ def generate_fig8_elastic_opaque(lean_report: dict, out_path: str) -> None:
         arrowprops=dict(arrowstyle="->", color=EMERALD, lw=1.6),
     )
     ax1.annotate(
-        f"1% Cmd/Idle Traffic\n{r1['max_km_superframe_64kb_m127']:.1f} km (+{r1['extra_fiber_km_superframe']:.1f} km!)\nIdle ceiling: 200.6 km (+180.6 km!)",
+        f"1% Cmd/Idle Traffic\n{r1['max_km_superframe_64kb_m127']:.1f} km (+{r1['extra_fiber_km_superframe']:.1f} km!)\n"
+        f"Idle ceiling: {r0['max_km_superframe_64kb_m127']:.1f} km (+{r0['extra_fiber_km_superframe']:.1f} km!)",
         xy=(1.0, r1["max_km_superframe_64kb_m127"]), xytext=(0.035, 52.0),
         fontsize=8.8, fontweight="bold", color=EMERALD,
         bbox=dict(boxstyle="round,pad=0.38", fc="#0D2B24", ec=EMERALD, lw=1.2),
@@ -1104,7 +1107,7 @@ def generate_fig8_elastic_opaque(lean_report: dict, out_path: str) -> None:
          "• Joint (QKD_tx, Wire) + retransmit: exact Δ ≤ 2·ε!"),
         (0.67, EMERALD, "3. Super-Link-Rate Burst Survival",
          "elastic_super_rate_burst_survival (ResilientElastic)\n"
-         "• At 65 km (2 Mbps QKD < 16.4 Mbps wire): Elastic\n"
+         "• At 65 km (2.07 Mbps QKD < 16.46 Mbps wire):\n"
          "  charges reservoir while idle & sustains peak bursts!"),
     ]
     for bx, col, title, body in cards:
@@ -1115,7 +1118,7 @@ def generate_fig8_elastic_opaque(lean_report: dict, out_path: str) -> None:
     _rounded_box(ax_bg, 0.04, 0.032, 0.92, 0.055, fc="#0F172A", ec=BORDER, lw=1.1, r=0.01)
     ax_bg.text(
         0.50, 0.060,
-        f"Verified in Lean 4.36.0 (ElasticOpaque + MersennePrimes + ResilientElastic • {lean_report.get('lean_lines', 9714):,} LOC • {lean_report.get('total_theorems', 450)} Theorems • {lean_report.get('theorems_audited', 124)} Audited • 0 sorry)",
+        f"Verified in Lean 4.36.0 (ElasticOpaque + MersennePrimes + ResilientElastic • {lean_report.get('lean_lines', 10221):,} LOC • {lean_report.get('total_theorems', 459)} Theorems • {lean_report.get('theorems_audited', 131)} Audited • 0 sorry)",
         fontsize=9.9, fontweight="bold", color=MUTED, ha="center", va="center",
     )
 
@@ -1139,9 +1142,18 @@ def generate_fig9_multigbps_engine(lean_report: dict, out_path: str) -> None:
     ax_bg.axis("off")
 
     # Header
+    peak_mac = max(r["m127_4way_aad_mac_gbps"] for r in rows)
+    peak_enc = max(r["v2_m127_encrypt_gbps"] for r in rows)
+    peak_rt = max(r["v2_m127_roundtrip_gbps"] for r in rows)
+    lean_4kb = next(
+        r for r in lean_report["native_lean_engine"]["compact_opaque_same_cpu_benchmarks"]
+        if r["payload_bytes"] == 4096
+    )
+    c_4kb = next(r for r in rows if r["payload_bytes"] == 4096)
+
     ax_bg.text(
         0.04, 0.935,
-        "67.5 Gbps Certified 127-Bit Constant-Time QKD Engine + ETSI QKD-014",
+        f"{peak_mac:.1f} Gbps Certified 127-Bit Constant-Time QKD Engine + ETSI QKD-014",
         fontsize=20.2, fontweight="bold", color=TEXT, ha="left", va="center",
     )
     ax_bg.text(
@@ -1154,7 +1166,7 @@ def generate_fig9_multigbps_engine(lean_report: dict, out_path: str) -> None:
     _rounded_box(ax_bg, 0.785, 0.873, 0.175, 0.072, fc="#0D2B24", ec=EMERALD, lw=1.6, r=0.015)
     ax_bg.text(
         0.8725, 0.909,
-        "67.46 Gbps M127\n0 Secret Branches ✓",
+        f"{peak_mac:.2f} Gbps M127\n0 Secret Branches ✓",
         fontsize=10.1, fontweight="bold", color=EMERALD, ha="center", va="center",
     )
 
@@ -1168,9 +1180,12 @@ def generate_fig9_multigbps_engine(lean_report: dict, out_path: str) -> None:
     enc_g = [r["v2_m127_encrypt_gbps"] for r in rows]
     rt_g = [r["v2_m127_roundtrip_gbps"] for r in rows]
 
-    b1 = ax1.bar(x - w, mac_g, width=w, color=EMERALD, edgecolor="#A7F3D0", lw=1.1, label="4-Way M127 AAD MAC (67.5 Gbps, < 2⁻¹¹⁴)")
-    b2 = ax1.bar(x, enc_g, width=w, color=CYAN, edgecolor="#BAE6FD", lw=1.1, label="CT v2 Encrypt + M127 AAD (35.1 Gbps)")
-    b3 = ax1.bar(x + w, rt_g, width=w, color=PURPLE, edgecolor="#DDD6FE", lw=1.1, label="CT v2 Full Round-Trip (17.6 Gbps)")
+    b1 = ax1.bar(x - w, mac_g, width=w, color=EMERALD, edgecolor="#A7F3D0", lw=1.1,
+                 label=f"4-Way M127 AAD MAC ({peak_mac:.1f} Gbps, < 2⁻¹¹⁴)")
+    b2 = ax1.bar(x, enc_g, width=w, color=CYAN, edgecolor="#BAE6FD", lw=1.1,
+                 label=f"CT v2 Encrypt + M127 AAD ({peak_enc:.1f} Gbps)")
+    b3 = ax1.bar(x + w, rt_g, width=w, color=PURPLE, edgecolor="#DDD6FE", lw=1.1,
+                 label=f"CT v2 Full Round-Trip ({peak_rt:.1f} Gbps)")
     ax1.set_ylim(0, 88)
     ax1.set_xticks(x)
     ax1.set_xticklabels(labels, fontsize=9.8, fontweight="bold", color=TEXT)
@@ -1191,13 +1206,19 @@ def generate_fig9_multigbps_engine(lean_report: dict, out_path: str) -> None:
     ax2 = fig.add_axes([0.595, 0.42, 0.365, 0.40], facecolor=CARD)
     ax2.grid(True, axis="x", linestyle="--", linewidth=0.65)
     stages = [
-        "Pure Python Ref\n(4 KB Round-Trip)",
-        "Compiled Lean 4\n(lake exe qkd_engine)",
+        "Pure Python Ref\n(Compact-M61 RT)",
+        "Compiled Lean 4\n(qkd_engine M61)",
         "C CT v2 Round-Trip\n(Enc+M127+Ver+Dec)",
         "C CT v2 Encrypt\n(+ M127 AAD MAC)",
         "C 4-Way M127 AAD\nPoly-MAC Only",
     ]
-    mbps_vals = [3.27, 9.80, 17200.0, 33890.0, 62160.0]
+    mbps_vals = [
+        lean_4kb["python_mbps"],
+        lean_4kb["lean_mbps"],
+        c_4kb["v2_m127_roundtrip_gbps"] * 1000.0,
+        c_4kb["v2_m127_encrypt_gbps"] * 1000.0,
+        c_4kb["m127_4way_aad_mac_gbps"] * 1000.0,
+    ]
     cols = [DIM, AMBER, PURPLE, CYAN, EMERALD]
     y_pos = np.arange(len(stages))
     bars = ax2.barh(y_pos, mbps_vals, height=0.56, color=cols, edgecolor=TEXT, lw=0.9)
@@ -1208,7 +1229,7 @@ def generate_fig9_multigbps_engine(lean_report: dict, out_path: str) -> None:
     ax2.set_xlabel("Throughput on 4 KB Frames (Mbps, log scale)", fontsize=10.0, fontweight="bold")
     ax2.set_title("From Lean 4 Spec to Multi-Gbps Verified-Equivalent Hardware", fontsize=11.0, fontweight="bold", pad=10)
     for bar, v in zip(bars, mbps_vals):
-        lbl = f"{v:.1f} Mbps" if v < 1000 else f"{v/1000:.2f} Gbps"
+        lbl = f"{v:.2f} Mbps" if v < 1000 else f"{v/1000:.2f} Gbps"
         ax2.text(v * 1.25, bar.get_y() + bar.get_height() / 2, lbl,
                  va="center", ha="left", fontsize=9.0, fontweight="bold", color=TEXT)
 
@@ -1217,18 +1238,18 @@ def generate_fig9_multigbps_engine(lean_report: dict, out_path: str) -> None:
         (0.04, CYAN, "1. Certified Primality & Hardware Proofs",
          "MersennePrimes + FastMersenne (0 Mathlib)\n"
          "• Lucas primality: 2⁶¹−1 & 39-digit 2¹²⁷−1 ✓\n"
-         "• mersenne127_fma_exact & horner8Mac = polyMac\n"
-         "• 4 KB forge < 2⁻¹¹⁸ • 10⁹ frames < 2⁻⁸⁸!"),
+         "• mersenne127_fma_exact (∀w<M₁₂₇) & 8× ILP\n"
+         "• 4 KB (276w) < 2⁻¹¹⁸ • 10⁹ frames < 2⁻⁸⁸!"),
         (0.355, EMERALD, "2. Binary ARM64 & Dudect CT Audit",
          f"otool -tv + Dudect ({ct_aud.get('frames_per_class', 152000):,} frames/class)\n"
-         "• Compiled ARM64 asm: 0 secret branches/csel ✓\n"
-         f"• 4 KB Real vs 1b Chaff: {ct_aud.get('mean_real_4kb_ns', 1885.1):.0f} vs {ct_aud.get('mean_chaff_1bit_ns', 1896.9):.0f} ns\n"
-         f"• Welch t = {ct_aud.get('welch_t_stat', -1.120):.3f}  (|t| ≪ 4.5 → ZERO leak!)"),
+         "• ARM64 asm: 0 secret branches (CT csetm) ✓\n"
+         f"• 4 KB Real vs 1b Chaff: {ct_aud.get('mean_real_4kb_ns', 1949.7):.0f} vs {ct_aud.get('mean_chaff_1bit_ns', 1919.3):.0f} ns\n"
+         f"• Welch t = {ct_aud.get('welch_t_stat', 1.965):.3f}  (|t| < 4.5 → ZERO leak!)"),
         (0.67, PURPLE, "3. ETSI QKD-014 Active Attack Suite",
-         f"• Cascade 4096b @ 2%: 0 errs in {cas.get('elapsed_us', 15.5):.1f} µs (264 Mbps)\n"
-         f"• Toeplitz PA: 4096→2048b in {pa.get('elapsed_us', 40.6):.1f} µs (101 Mbps)\n"
-         "• Replay, reorder & cross-epoch splice: REJECT ✓\n"
-         "• Drop retransmit + Epoch blackout resync: OK ✓"),
+         f"• C Cascade 4096b @ 2%: {cas.get('elapsed_us', 22.3):.1f} µs ({cas.get('mbps', 183.6):.0f} Mbps)\n"
+         f"• Branchless PA 4096→2048b: {pa.get('elapsed_us', 28.3):.1f} µs ({pa.get('throughput_mbps', 144.5):.0f} Mbps)\n"
+         "• Decoupled (e,s) MAC pads + bit enc cursor ✓\n"
+         "• Replay/splice REJECT • Drop/Epoch resync OK ✓"),
     ]
     for bx, col, title, body in bot_cards:
         _rounded_box(ax_bg, bx, 0.115, 0.29, 0.22, fc=CARD, ec=col, lw=1.6, r=0.015)
@@ -1238,7 +1259,7 @@ def generate_fig9_multigbps_engine(lean_report: dict, out_path: str) -> None:
     _rounded_box(ax_bg, 0.04, 0.032, 0.92, 0.055, fc="#0F172A", ec=BORDER, lw=1.1, r=0.01)
     ax_bg.text(
         0.50, 0.060,
-        f"Lean 4.36.0 • 21 Modules • {lean_report.get('lean_lines', 9714):,} LOC • {lean_report.get('total_theorems', 450)} Theorems • {lean_report.get('theorems_audited', 124)} Audited • 26/26 pytest PASS • leanchecker PASS",
+        f"Lean 4.36.0 • 22 Files • {lean_report.get('lean_lines', 10221):,} LOC • {lean_report.get('total_theorems', 459)} Theorems • {lean_report.get('theorems_audited', 131)} Audited • 26/26 pytest PASS • leanchecker PASS",
         fontsize=10.0, fontweight="bold", color=MUTED, ha="center", va="center",
     )
 

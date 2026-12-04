@@ -697,8 +697,8 @@ theorem poly_mac_m61_unforgeable (chunks chunks' : List Int)
 
 /--
   **UNCONDITIONAL 127-BIT INFORMATION-THEORETIC POLY-MAC UNFORGEABILITY (`2^127 - 1`)**:
-  For ANY two distinct frames `chunks ≠ chunks'` of `k` words (120-bit words → `k = 275` for 4 KB
-  including 128-bit `(epoch, seq)` AAD!), forgery probability is unconditionally
+  For ANY two distinct frames `chunks ≠ chunks'` of `k` words (`4099 B` wire = `274` 15-byte
+  words + `2` AAD words = `276` total words for 4 KB!), forgery probability is unconditionally
   `≤ k / (2^127 - 1) < 2^(-118)`!
 -/
 theorem poly_mac_m127_unforgeable (chunks chunks' : List Int)
@@ -721,14 +721,14 @@ theorem multiframe_m127_unforgeable {k : Nat} (attempts : List FrameForgeryAttem
       Q.ofNat (attempts.length * k) / Q.ofNat (2 ^ 127 - 1) :=
   multi_frame_poly_mac_unforgeable isPrime_mersenne127 attempts hvalid
 
-/-- Concrete verified security bar:
-    - 4 KB + 128-bit AAD (`k = 275` 120-bit words): forgery prob `< 2^(-118)`!
-    - 64 KB superframe + AAD (`k = 4371` words): forgery prob `< 2^(-114)`!
+/-- Concrete verified security bar (exact `ceil((cap + 3) / 15) + 2` 15-byte words!):
+    - 4 KB (`4099 B` wire = `274` payload + `2` AAD = **`276`** words): forgery prob `< 2^(-118)`!
+    - 64 KB superframe (`65539 B` wire = `4370` payload + `2` AAD = **`4372`** words): `< 2^(-114)`!
     - **1 BILLION (`10^9`)** 4 KB frames under ONE reusable `r`: union bound `< 2^(-88)`! -/
 theorem verified_m127_cryptographic_strength :
-    275 * (2 ^ 118) < (2 ^ 127 - 1) ∧
-    4371 * (2 ^ 114) < (2 ^ 127 - 1) ∧
-    (1000000000 * 275) * (2 ^ 88) < (2 ^ 127 - 1) := by
+    276 * (2 ^ 118) < (2 ^ 127 - 1) ∧
+    4372 * (2 ^ 114) < (2 ^ 127 - 1) ∧
+    (1000000000 * 276) * (2 ^ 88) < (2 ^ 127 - 1) := by
   decide
 
 end MersennePrimes
