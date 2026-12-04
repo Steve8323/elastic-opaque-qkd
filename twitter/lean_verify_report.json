@@ -1,0 +1,152 @@
+{
+  "lean_version": "4.36.0",
+  "lean_modules": 21,
+  "lean_lines": 9714,
+  "total_theorems": 450,
+  "public_theorems": 359,
+  "theorems_audited": 124,
+  "sorry_count": 0,
+  "custom_axioms": 0,
+  "allowed_axioms": ["propext", "Classical.choice", "Quot.sound"],
+  "leanchecker_passed": true,
+  "lake_build_jobs": 64,
+  "photons_sent": 100,
+  "photons_lost": 50,
+  "photons_detected": 50,
+  "sifted_bits": 45,
+  "alice_sifted_bits": "000011011000011011010010011010110010010110010",
+  "toeplitz_seed_bits": "0011011001001101100100110110010011011001001101100100110110010011011001001101",
+  "final_key_bits": "01111011110111101111011110111101",
+  "final_key_hex": "7bdef7bd",
+  "ciphertext_hex": "2a95b39c",
+  "sent_message": "QKD!",
+  "recovered_message": "QKD!",
+  "exact_match": true,
+  "opaque_frame_witness": {
+    "capacity_bits": 32,
+    "frame_bits": 33,
+    "mac_tag_bits": 16,
+    "enc_key_bits": "100101101101001011011010010110110",
+    "mac_seed_bits": "101101010101101010101101010101101010101101010101",
+    "mac_pad_bits": "1101010110101011",
+    "ct_NO_bits": "110110001001110101011010010110110",
+    "tag_NO_bits": "1010001010010000",
+    "ct_QKD_bits": "110001111001100110011110011110101",
+    "tag_QKD_bits": "1001001010001000",
+    "ct_zeros_bits": "100101101101001011011010010110111",
+    "tag_zeros_bits": "1001000100001001",
+    "ct_chaff_bits": "100101101101001011011010010110110",
+    "tag_chaff_bits": "0010010001010011",
+    "tamper_1bit_rejected": true
+  },
+  "compact_opaque_witness": {
+    "prime": 65521,
+    "word_bits": 15,
+    "num_words": 3,
+    "poly_r": 27183,
+    "poly_pad": 41957,
+    "tag_NO": 39683,
+    "tag_QKD": 49566,
+    "tag_zeros": 10613,
+    "tag_chaff": 28827,
+    "tamper_1bit_rejected": true
+  },
+  "native_lean_engine": {
+    "engine": "VerifiedQKD Native Lean 4.36.0 Compiled C Engine",
+    "cascade_reconciliation": {
+      "sifted_bits": 4096,
+      "initial_errors": 82,
+      "qber_pct": 2.00,
+      "rounds": 5,
+      "initial_block_size": 16,
+      "residual_errors": 0,
+      "leaked_parity_bits": 836,
+      "elapsed_us": 2015,
+      "exact_recovery": true
+    },
+    "toeplitz_privacy_amplification": {
+      "input_bits": 4096,
+      "output_bits": 2048,
+      "elapsed_us": 1452,
+      "alice_bob_keys_identical": true
+    },
+    "compact_opaque_same_cpu_benchmarks": [
+      {
+        "payload_bytes": 64,
+        "frames_processed": 500,
+        "field_words_k": 9,
+        "lean_us_per_frame": 53.57,
+        "lean_frames_per_sec": 18666.41,
+        "lean_mbps": 9.55,
+        "python_us_per_frame": 198.99,
+        "python_mbps": 2.57,
+        "lean_speedup_x": 3.71,
+        "all_frames_verified": true,
+        "tamper_1bit_rejected": true,
+        "qkd_key_savings_pct": 49.90
+      },
+      {
+        "payload_bytes": 512,
+        "frames_processed": 200,
+        "field_words_k": 69,
+        "lean_us_per_frame": 403.70,
+        "lean_frames_per_sec": 2477.06,
+        "lean_mbps": 10.14,
+        "python_us_per_frame": 1635.69,
+        "python_mbps": 2.50,
+        "lean_speedup_x": 4.05,
+        "all_frames_verified": true,
+        "tamper_1bit_rejected": true,
+        "qkd_key_savings_pct": 49.98
+      },
+      {
+        "payload_bytes": 4096,
+        "frames_processed": 100,
+        "field_words_k": 547,
+        "lean_us_per_frame": 3197.15,
+        "lean_frames_per_sec": 312.77,
+        "lean_mbps": 10.24,
+        "python_us_per_frame": 13443.87,
+        "python_mbps": 2.44,
+        "lean_speedup_x": 4.20,
+        "all_frames_verified": true,
+        "tamper_1bit_rejected": true,
+        "qkd_key_savings_pct": 49.99
+      }
+    ]
+  },
+  "multigbps_c_engine": {
+    "arch": "Apple Silicon arm64 (single core, clang -O3 -mcpu=native)",
+    "certified_primes": ["2^61 - 1 (19 digits)", "2^127 - 1 (39 digits)"],
+    "horner4_8way_m61_and_m127_aad_differential_verified": true,
+    "arm64_disassembly_secret_branches": 0,
+    "cascade_4096b_2pct": {"residual_errors": 0, "leaked_bits": 808, "elapsed_us": 15.54, "mbps": 263.58},
+    "toeplitz_pa_4096_to_2048": {"elapsed_us": 40.61, "throughput_mbps": 100.87},
+    "elastic_opaque_v2_m127_benchmarks": [
+      {"payload_bytes": 64, "m61_8way_mac_gbps": 27.15, "m127_4way_aad_mac_gbps": 15.34, "v2_m127_encrypt_gbps": 11.07, "v2_m127_roundtrip_gbps": 5.14, "v2_m127_roundtrip_us": 0.100, "idle_chaff_key_reduction_x": 5.0},
+      {"payload_bytes": 512, "m61_8way_mac_gbps": 48.87, "m127_4way_aad_mac_gbps": 46.64, "v2_m127_encrypt_gbps": 27.74, "v2_m127_roundtrip_gbps": 13.90, "v2_m127_roundtrip_us": 0.295, "idle_chaff_key_reduction_x": 33.0},
+      {"payload_bytes": 4096, "m61_8way_mac_gbps": 62.58, "m127_4way_aad_mac_gbps": 62.16, "v2_m127_encrypt_gbps": 33.89, "v2_m127_roundtrip_gbps": 17.20, "v2_m127_roundtrip_us": 1.906, "idle_chaff_key_reduction_x": 257.0},
+      {"payload_bytes": 16384, "m61_8way_mac_gbps": 66.24, "m127_4way_aad_mac_gbps": 65.51, "v2_m127_encrypt_gbps": 35.12, "v2_m127_roundtrip_gbps": 17.41, "v2_m127_roundtrip_us": 7.527, "idle_chaff_key_reduction_x": 1025.0},
+      {"payload_bytes": 65536, "m61_8way_mac_gbps": 66.43, "m127_4way_aad_mac_gbps": 67.46, "v2_m127_encrypt_gbps": 32.70, "v2_m127_roundtrip_gbps": 17.58, "v2_m127_roundtrip_us": 29.825, "idle_chaff_key_reduction_x": 4097.0}
+    ],
+    "constant_time_audit_v2_4kb": {
+      "samples_per_class": 3800,
+      "frames_per_class": 152000,
+      "mean_real_4kb_ns": 1885.13,
+      "mean_chaff_1bit_ns": 1896.88,
+      "diff_pct": 0.621,
+      "welch_t_stat": -1.120,
+      "arm64_secret_branches": 0
+    },
+    "etsi_qkd_014": {
+      "standard": "ETSI GS QKD 014 v1.1.1",
+      "protocol": "ElasticOpaque-QKD v2 (Certified M127 AAD)",
+      "single_use_zeroization_enforced": true,
+      "all_frames_recovered_losslessly": true,
+      "replay_attack_rejected": true,
+      "cross_epoch_splice_rejected": true,
+      "drop_cache_retransmit_recovered": true,
+      "hard_blackout_epoch_resync_ok": true
+    }
+  }
+}

@@ -1,0 +1,14 @@
+name = "verified_qkd"
+version = "0.1.0"
+defaultTargets = ["VerifiedQKD", "qkd_verify", "qkd_engine"]
+
+[[lean_lib]]
+name = "VerifiedQKD"
+
+[[lean_exe]]
+name = "qkd_verify"
+root = "VerifiedQKD.Main"
+
+[[lean_exe]]
+name = "qkd_engine"
+root = "VerifiedQKD.Engine"

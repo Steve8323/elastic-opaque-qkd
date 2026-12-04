@@ -1,0 +1,87 @@
+\begin{thebibliography}{10}
+
+\bibitem{bennett1984quantum}
+Charles~H. Bennett and Gilles Brassard.
+\newblock Quantum cryptography: Public key distribution and coin tossing.
+\newblock In {\em Proceedings of IEEE International Conference on Computers,
+  Systems and Signal Processing}, pages 175--179, 1984.
+
+\bibitem{brassard1993secret}
+Gilles Brassard and Louis Salvail.
+\newblock Secret-key reconciliation by public discussion.
+\newblock In {\em Advances in Cryptology --- EUROCRYPT '93}, volume 765 of {\em
+  LNCS}, pages 410--423. Springer, 1993.
+
+\bibitem{demoura2021lean4}
+Leonardo de~Moura and Sebastian Ullrich.
+\newblock The {Lean 4} theorem prover and programming language.
+\newblock In {\em Automated Deduction --- CADE 28}, volume 12699 of {\em LNCS},
+  pages 625--635. Springer, 2021.
+
+\bibitem{deng2026fvqkd}
+Ruixuan Deng, Zhengfeng Ji, Jiayu Zhang, and Li~Zhou.
+\newblock {FVQKD}: A formal verification of quantum key distribution security
+  in {Rocq}, 2026.
+\newblock arXiv:2610.30645 [quant-ph].
+
+\bibitem{etsi2019qkd014}
+{ETSI ISG QKD}.
+\newblock Quantum key distribution ({QKD}); protocol and data format of
+  {REST}-based key delivery {API}.
+\newblock Technical Report ETSI GS QKD 014 V1.1.1, European Telecommunications
+  Standards Institute, February 2019.
+
+\bibitem{gilbert1974codes}
+Edgar~N. Gilbert, F.~Jessie MacWilliams, and Neil J.~A. Sloane.
+\newblock Codes which detect deception.
+\newblock {\em Bell System Technical Journal}, 53(3):405--424, 1974.
+
+\bibitem{gottesman2004security}
+Daniel Gottesman, Hoi-Kwong Lo, Norbert L{\"u}tkenhaus, and John Preskill.
+\newblock Security of quantum key distribution with imperfect devices.
+\newblock {\em Quantum Information \& Computation}, 4(5):325--360, 2004.
+
+\bibitem{impagliazzo1989pseudo}
+Russell Impagliazzo, Leonid~A. Levin, and Michael Luby.
+\newblock Pseudo-random generation from one-way functions.
+\newblock In {\em Proceedings of the 21st Annual ACM Symposium on Theory of
+  Computing (STOC)}, pages 12--24, 1989.
+
+\bibitem{lo2005decoy}
+Hoi-Kwong Lo, Xiongfeng Ma, and Kai Chen.
+\newblock Decoy state quantum key distribution.
+\newblock {\em Physical Review Letters}, 94(23):230504, 2005.
+
+\bibitem{pratt1975every}
+Vaughan~R. Pratt.
+\newblock Every prime has a succinct certificate.
+\newblock {\em SIAM Journal on Computing}, 4(3):214--220, 1975.
+
+\bibitem{renner2005security}
+Renato Renner.
+\newblock {\em Security of Quantum Key Distribution}.
+\newblock PhD thesis, ETH Zurich, 2005.
+\newblock arXiv:quant-ph/0512258.
+
+\bibitem{reparaz2017dude}
+Oscar Reparaz, Josep Balasch, and Ingrid Verbauwhede.
+\newblock Dude, is my code constant time?
+\newblock In {\em Design, Automation \& Test in Europe Conference \& Exhibition
+  (DATE)}, pages 1697--1702. IEEE, 2017.
+
+\bibitem{shannon1949communication}
+Claude~E. Shannon.
+\newblock Communication theory of secrecy systems.
+\newblock {\em Bell System Technical Journal}, 28(4):656--715, 1949.
+
+\bibitem{wegman1981new}
+Mark~N. Wegman and J.~Lawrence Carter.
+\newblock New hash functions and their use in authentication and set equality.
+\newblock {\em Journal of Computer and System Sciences}, 22(3):265--279, 1981.
+
+\bibitem{wootters1982single}
+William~K. Wootters and Wojciech~H. Zurek.
+\newblock A single quantum cannot be cloned.
+\newblock {\em Nature}, 299(5886):802--803, 1982.
+
+\end{thebibliography}
