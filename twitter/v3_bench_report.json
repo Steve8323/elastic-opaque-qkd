@@ -1,0 +1,229 @@
+{
+  "v3_c_bench": {
+    "lean_generated_m127_m61_kernels_verified": true,
+    "verified_v3_mesh_benchmarks": [
+      {
+        "payload_bytes": 64,
+        "iterations": 200000,
+        "all_mesh_security_checks_passed": true,
+        "gen_m127_4way_mesh_aad_mac_gbps": 17.93,
+        "gen_v3_mesh_hop_encrypt_gbps": 11.96,
+        "gen_v3_mesh_hop_roundtrip_gbps": 5.8,
+        "gen_v3_mesh_hop_roundtrip_us": 0.088,
+        "sink_guard": 0
+      },
+      {
+        "payload_bytes": 512,
+        "iterations": 100000,
+        "all_mesh_security_checks_passed": true,
+        "gen_m127_4way_mesh_aad_mac_gbps": 53.34,
+        "gen_v3_mesh_hop_encrypt_gbps": 25.45,
+        "gen_v3_mesh_hop_roundtrip_gbps": 13.46,
+        "gen_v3_mesh_hop_roundtrip_us": 0.304,
+        "sink_guard": 0
+      },
+      {
+        "payload_bytes": 4096,
+        "iterations": 30000,
+        "all_mesh_security_checks_passed": true,
+        "gen_m127_4way_mesh_aad_mac_gbps": 65.3,
+        "gen_v3_mesh_hop_encrypt_gbps": 28.23,
+        "gen_v3_mesh_hop_roundtrip_gbps": 15.26,
+        "gen_v3_mesh_hop_roundtrip_us": 2.147,
+        "sink_guard": 0
+      },
+      {
+        "payload_bytes": 16384,
+        "iterations": 10000,
+        "all_mesh_security_checks_passed": true,
+        "gen_m127_4way_mesh_aad_mac_gbps": 65.35,
+        "gen_v3_mesh_hop_encrypt_gbps": 29.1,
+        "gen_v3_mesh_hop_roundtrip_gbps": 15.5,
+        "gen_v3_mesh_hop_roundtrip_us": 8.454,
+        "sink_guard": 0
+      },
+      {
+        "payload_bytes": 65536,
+        "iterations": 4000,
+        "all_mesh_security_checks_passed": true,
+        "gen_m127_4way_mesh_aad_mac_gbps": 68.15,
+        "gen_v3_mesh_hop_encrypt_gbps": 28.93,
+        "gen_v3_mesh_hop_roundtrip_gbps": 16.12,
+        "gen_v3_mesh_hop_roundtrip_us": 32.526,
+        "sink_guard": 0
+      }
+    ],
+    "dudect_v3_mesh_hop_4096b": {
+      "samples_per_class": 3800,
+      "frames_per_class": 152000,
+      "mean_real_ns": 2147.79,
+      "mean_chaff_1bit_ns": 2152.98,
+      "diff_pct": 0.241,
+      "welch_t_stat": -0.494,
+      "passed_abs_t_lt_4_5": true,
+      "guard": 0
+    },
+    "dudect_v3_mesh_decrypt_tag_ok_vs_bad_4096b": {
+      "samples_per_class": 3800,
+      "frames_per_class": 152000,
+      "mean_valid_tag_ns": 1038.27,
+      "mean_invalid_tag_ns": 1032.6,
+      "diff_pct": 0.548,
+      "welch_t_stat": 0.594,
+      "passed_abs_t_lt_4_5": true,
+      "guard": 0
+    }
+  },
+  "mesh_hil_bench": {
+    "protocol": "ElasticMesh-QKD v3 (Live Asyncio TCP + mTLS ETSI-014 + Lim 2014 Optical Model)",
+    "backend": "Lean-Verified CT C11 Kernel (libverified_qkd_v3.dylib)",
+    "is_simulated_optical_model": true,
+    "nodes": 5,
+    "directed_edges": 5,
+    "epochs": 40,
+    "cap_bytes": 4096,
+    "epoch_duration_s": 0.05,
+    "wall_clock_seconds": 0.1127,
+    "messages_sent": 6,
+    "messages_delivered": 6,
+    "delivered": [
+      {
+        "dst": 5,
+        "payload_len": 1046,
+        "delivered_epoch": 3,
+        "hops_traversed": 4
+      },
+      {
+        "dst": 2,
+        "payload_len": 128,
+        "delivered_epoch": 6,
+        "hops_traversed": 3
+      },
+      {
+        "dst": 3,
+        "payload_len": 256,
+        "delivered_epoch": 9,
+        "hops_traversed": 2
+      },
+      {
+        "dst": 4,
+        "payload_len": 64,
+        "delivered_epoch": 13,
+        "hops_traversed": 2
+      },
+      {
+        "dst": 5,
+        "payload_len": 512,
+        "delivered_epoch": 17,
+        "hops_traversed": 2
+      },
+      {
+        "dst": 1,
+        "payload_len": 32,
+        "delivered_epoch": 22,
+        "hops_traversed": 1
+      }
+    ],
+    "all_wire_frames_constant_size": true,
+    "constant_wire_frame_bytes": 4116,
+    "total_elastic_qkd_bits": 76781,
+    "total_deterministic_qkd_bits": 6586035,
+    "mesh_key_reduction_x": 85.78,
+    "mesh_key_savings_pct": 98.83,
+    "total_elastic_starvation_epochs": 0,
+    "total_deterministic_starvation_epochs": 61,
+    "total_auth_failures_rejected": 0,
+    "edges": [
+      {
+        "edge_id": 1,
+        "src": 1,
+        "dst": 2,
+        "fiber_km": 20.0,
+        "label": "CoreDC->MetroWest (20km)",
+        "lim_qkd_rate_kbps": 23397.41,
+        "real_cells_sent": 3,
+        "chaff_cells_sent": 37,
+        "auth_failures_rejected": 0,
+        "elastic_qkd_bits": 16780,
+        "deterministic_qkd_bits": 1317207,
+        "key_savings_pct": 98.73,
+        "elastic_starvation_epochs": 0,
+        "deterministic_starvation_epochs": 0,
+        "elastic_final_reservoir_bits": 4999872.0,
+        "deterministic_final_reservoir_bits": 4967073.0
+      },
+      {
+        "edge_id": 2,
+        "src": 2,
+        "dst": 3,
+        "fiber_km": 50.0,
+        "label": "MetroWest->Hospital (50km)",
+        "lim_qkd_rate_kbps": 5621.04,
+        "real_cells_sent": 3,
+        "chaff_cells_sent": 37,
+        "auth_failures_rejected": 0,
+        "elastic_qkd_bits": 16268,
+        "deterministic_qkd_bits": 1317207,
+        "key_savings_pct": 98.76,
+        "elastic_starvation_epochs": 0,
+        "deterministic_starvation_epochs": 0,
+        "elastic_final_reservoir_bits": 4999872.0,
+        "deterministic_final_reservoir_bits": 4967073.0
+      },
+      {
+        "edge_id": 3,
+        "src": 3,
+        "dst": 4,
+        "fiber_km": 85.0,
+        "label": "Hospital->GovRelay (85km)",
+        "lim_qkd_rate_kbps": 1023.79,
+        "real_cells_sent": 3,
+        "chaff_cells_sent": 37,
+        "auth_failures_rejected": 0,
+        "elastic_qkd_bits": 18316,
+        "deterministic_qkd_bits": 1317207,
+        "key_savings_pct": 98.61,
+        "elastic_starvation_epochs": 0,
+        "deterministic_starvation_epochs": 0,
+        "elastic_final_reservoir_bits": 2285219.4,
+        "deterministic_final_reservoir_bits": 986328.4
+      },
+      {
+        "edge_id": 4,
+        "src": 4,
+        "dst": 5,
+        "fiber_km": 110.0,
+        "label": "GovRelay->Regional (110km)",
+        "lim_qkd_rate_kbps": 276.13,
+        "real_cells_sent": 3,
+        "chaff_cells_sent": 37,
+        "auth_failures_rejected": 0,
+        "elastic_qkd_bits": 18828,
+        "deterministic_qkd_bits": 1317207,
+        "key_savings_pct": 98.57,
+        "elastic_starvation_epochs": 0,
+        "deterministic_starvation_epochs": 22,
+        "elastic_final_reservoir_bits": 602460.8,
+        "deterministic_final_reservoir_bits": 28475.8
+      },
+      {
+        "edge_id": 5,
+        "src": 5,
+        "dst": 1,
+        "fiber_km": 140.0,
+        "label": "Regional->CoreDC (140km bottleneck)",
+        "lim_qkd_rate_kbps": 26.52,
+        "real_cells_sent": 2,
+        "chaff_cells_sent": 38,
+        "auth_failures_rejected": 0,
+        "elastic_qkd_bits": 6589,
+        "deterministic_qkd_bits": 1317207,
+        "key_savings_pct": 99.5,
+        "elastic_starvation_epochs": 0,
+        "deterministic_starvation_epochs": 39,
+        "elastic_final_reservoir_bits": 53091.1,
+        "deterministic_final_reservoir_bits": 26626.1
+      }
+    ]
+  }
+}

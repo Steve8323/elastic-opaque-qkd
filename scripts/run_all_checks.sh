@@ -5,9 +5,9 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export PYTHONPATH="${ROOT_DIR}/python"
 
 echo "=========================================="
-echo " 1. Running Python QKD Test Suite (pytest)"
+echo " 1. Running Full Python + C11 + Mesh Test Suite (pytest)"
 echo "=========================================="
-python3 -m pytest -v "${ROOT_DIR}/tests/test_qkd.py"
+python3 -m pytest -v "${ROOT_DIR}/tests/"
 
 echo ""
 echo "=========================================="
@@ -33,6 +33,15 @@ if [ -x "${ROOT_DIR}/c_engine/bench_qkd" ]; then
   echo ""
   "${ROOT_DIR}/c_engine/bench_qkd"
 fi
+if [ -x "${ROOT_DIR}/c_engine/bench_v3" ]; then
+  echo ""
+  "${ROOT_DIR}/c_engine/bench_v3"
+fi
+echo ""
+echo "=========================================="
+echo " 3c. Running Live 5-Node mTLS ETSI-014/004 ElasticMesh-QKD Benchmark"
+echo "=========================================="
+python3 "${ROOT_DIR}/scripts/bench_mesh_hil.py"
 
 echo ""
 echo "=========================================="

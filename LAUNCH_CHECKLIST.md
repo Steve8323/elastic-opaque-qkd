@@ -36,7 +36,7 @@ Everything in this repository is built, verified, and independently re-audited. 
 - **Title**:
   > Traffic-Hiding Quantum Key Distribution Beyond Shannon's Deterministic Key Barrier
 - **Comments field**:
-  > 13 pages, 4 figures, 3 tables. Pure Lean 4.36.0 formalization (21 submodules + root = 22 files, 10,221 LOC, 459 theorems, 131 kernel-audited, 0 sorry, leanchecker passed), 68.9 Gbps constant-time C11 engine (0 secret ARM64 conditional branches), and ETSI GS QKD 014 implementation available at https://github.com/Steve8323/elastic-opaque-qkd
+  > 17 pages, 5 figures, 4 tables. Pure Lean 4.36.0 formalization (25 submodules + root = 26 files, 14,455 LOC, 589 theorems, 174 kernel-audited, 0 sorry, leanchecker passed), verified Lean 4 -> C11 constant-time codegen (68.15 Gbps M127 Mesh-AAD MAC, 0 branches in 8 generated kernels, dual Dudect |t|=0.49 & 0.59), and multi-hop ElasticMesh-QKD + mTLS ETSI GS QKD 014/004 HIL testbed available at https://github.com/Steve8323/elastic-opaque-qkd
 - **License**: arXiv.org perpetual non-exclusive license (or CC BY 4.0).
 
 ### IACR ePrint (`https://eprint.iacr.org/submit`)

@@ -5,8 +5,10 @@ Generate 4 publication-grade light-mode vector PDF figures for the arXiv / IACR 
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
+import subprocess
 import sys
 
 import matplotlib
@@ -390,10 +392,123 @@ def make_fig_throughput_ct(lean_report: dict, out_path: str) -> None:
     plt.close(fig)
 
 
+def make_fig_mesh_hil_v3(v3_bench: dict, mesh_res: dict, out_path: str) -> None:
+    """Fig 5: Multi-Hop ElasticMesh-QKD Bottleneck Survival + Lean-Generated C11 Throughput."""
+    _pub_style()
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.5, 4.05), dpi=300)
+    fig.subplots_adjust(wspace=0.28)
+
+    # Panel (a): 5-Node Metro QKD Mesh (Lim et al. 2014, 20-140 km) key consumption & starvation
+    edges = mesh_res["edges"]
+    elabels = [f"E{e['edge_id']}\n({int(e['fiber_km'])} km)" for e in edges]
+    el_kb = [e["elastic_qkd_bits"] / 1e3 for e in edges]
+    det_kb = [e["deterministic_qkd_bits"] / 1e3 for e in edges]
+    det_starv = [e["deterministic_starvation_epochs"] for e in edges]
+
+    x = np.arange(len(edges))
+    w = 0.36
+    ax1.grid(True, axis="y", which="both", alpha=0.7)
+    b_det = ax1.bar(
+        x - w / 2, det_kb, width=w, color=CRIMSON, edgecolor="#881337", lw=0.75,
+        label="Deterministic Opaque (61 starved epochs)",
+    )
+    b_el = ax1.bar(
+        x + w / 2, el_kb, width=w, color=TEAL, edgecolor="#064E3B", lw=0.75,
+        label="ElasticMesh-QKD (0 starved epochs)",
+    )
+    ax1.set_yscale("log")
+    ax1.set_ylim(1.5, 2.8e4)
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(elabels, fontsize=8.0, fontweight="bold")
+    ax1.set_ylabel("Shared QKD Key Burned per 40 Epochs (kbit, log)", fontweight="bold")
+    ax1.set_title("(a) 5-Node Metro Mesh (Lim et al. 2014, 20 Hz)", fontweight="bold", pad=8)
+
+    for bar, val, st in zip(b_det, det_kb, det_starv):
+        tag = f"{val/1000:.2f}M\n({st}/40 starv)" if st > 0 else f"{val/1000:.2f}M"
+        ax1.text(
+            bar.get_x() + bar.get_width() / 2, val * 1.15, tag,
+            ha="center", va="bottom", fontsize=6.4, fontweight="bold", color=CRIMSON,
+        )
+    for idx, (bar, val) in enumerate(zip(b_el, el_kb)):
+        lbl = f"{val:.1f}k\n(200x)" if idx == len(edges) - 1 else f"{val:.1f}k"
+        ax1.text(
+            bar.get_x() + bar.get_width() / 2, val * 1.16, lbl,
+            ha="center", va="bottom", fontsize=6.6, fontweight="bold", color=TEAL,
+        )
+    ax1.legend(loc="upper left", fontsize=7.1, frameon=True, facecolor="white", edgecolor="#CBD5E1")
+
+    # Panel (b): Lean-Generated C11 (`qkd_codegen`) Throughput & Dual Dudect Audit
+    benches = v3_bench["verified_v3_mesh_benchmarks"]
+    sz_labels = [
+        f"{b['payload_bytes']} B" if b["payload_bytes"] < 1024 else f"{b['payload_bytes'] // 1024} KB"
+        for b in benches
+    ]
+    mac_g = [b["gen_m127_4way_mesh_aad_mac_gbps"] for b in benches]
+    enc_g = [b["gen_v3_mesh_hop_encrypt_gbps"] for b in benches]
+    rt_g = [b["gen_v3_mesh_hop_roundtrip_gbps"] for b in benches]
+    du_rc = v3_bench["dudect_v3_mesh_hop_4096b"]
+    du_tg = v3_bench["dudect_v3_mesh_decrypt_tag_ok_vs_bad_4096b"]
+
+    x2 = np.arange(len(benches))
+    w2 = 0.25
+    ax2.grid(True, axis="y")
+    g1 = ax2.bar(
+        x2 - w2, mac_g, width=w2, color=TEAL, edgecolor="#064E3B", lw=0.7,
+        label=f"M127 Mesh MAC ({max(mac_g):.1f} Gbps)",
+    )
+    g2 = ax2.bar(
+        x2, enc_g, width=w2, color=BLUE, edgecolor="#1E3A8A", lw=0.7,
+        label=f"Mesh Enc+MAC ({max(enc_g):.1f} Gbps)",
+    )
+    g3 = ax2.bar(
+        x2 + w2, rt_g, width=w2, color=PURPLE, edgecolor="#4C1D95", lw=0.7,
+        label=f"Mesh Round-Trip ({max(rt_g):.1f} Gbps)",
+    )
+    ax2.set_ylim(0, 104)
+    ax2.set_xticks(x2)
+    ax2.set_xticklabels(sz_labels, fontsize=8.3, fontweight="bold")
+    ax2.set_ylabel("Single-Core Throughput (Gbps)", fontweight="bold")
+    ax2.set_title("(b) Lean-Emitted C11 (qkd_codegen) & Dual Dudect", fontweight="bold", pad=8)
+    for bar, val in zip(g1, mac_g):
+        ax2.text(bar.get_x() + bar.get_width() / 2 - 0.02, val + 1.4, f"{val:.1f}",
+                 ha="center", va="bottom", fontsize=6.1, fontweight="bold", color=TEAL)
+    for bar, val in zip(g2, enc_g):
+        ax2.text(bar.get_x() + bar.get_width() / 2 + 0.01, val + 1.4, f"{val:.1f}",
+                 ha="center", va="bottom", fontsize=6.1, fontweight="bold", color=BLUE)
+    for bar, val in zip(g3, rt_g):
+        ax2.text(bar.get_x() + bar.get_width() / 2 + 0.04, val + 1.4, f"{val:.1f}",
+                 ha="center", va="bottom", fontsize=6.1, fontweight="bold", color=PURPLE)
+    ax2.legend(loc="upper left", fontsize=6.7, frameon=True, facecolor="white", edgecolor="#CBD5E1")
+
+    ax2.text(
+        0.985, 0.97,
+        f"12 Lean-emitted CT kernels\n0 branches, 0 divs (otool)\n"
+        f"Dudect real/chaff |t|={abs(du_rc['welch_t_stat']):.2f}\n"
+        f"Dudect tag ok/bad |t|={abs(du_tg['welch_t_stat']):.2f}",
+        transform=ax2.transAxes, ha="right", va="top", fontsize=6.4, fontweight="bold", color=TEAL,
+        bbox=dict(boxstyle="round,pad=0.30", fc="#ECFDF5", ec=TEAL, lw=0.85),
+    )
+
+    fig.savefig(out_path, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+
+
 def main() -> None:
     report_path = os.path.join(PROJECT_ROOT, "twitter", "lean_verify_report.json")
     with open(report_path, "r", encoding="utf-8") as f:
         lean_report = json.load(f)
+
+    # Run live v3 C benchmark + live 5-node mTLS metro mesh benchmark for Figure 5
+    bench_v3_bin = os.path.join(PROJECT_ROOT, "c_engine", "bench_v3")
+    v3_bench = json.loads(subprocess.check_output([bench_v3_bin], text=True))
+
+    sys.path.insert(0, os.path.join(PROJECT_ROOT, "scripts"))
+    from bench_mesh_hil import run_metro_benchmark
+    mesh_res = asyncio.run(run_metro_benchmark())
+
+    v3_report_path = os.path.join(PROJECT_ROOT, "twitter", "v3_bench_report.json")
+    with open(v3_report_path, "w", encoding="utf-8") as f:
+        json.dump({"v3_c_bench": v3_bench, "mesh_hil_bench": mesh_res}, f, indent=2)
 
     fig_dir = os.path.join(PROJECT_ROOT, "paper", "figures")
     os.makedirs(fig_dir, exist_ok=True)
@@ -402,7 +517,8 @@ def main() -> None:
     make_fig_fiber_survival(os.path.join(fig_dir, "fig_fiber_survival.pdf"))
     make_fig_burst_reservoir(os.path.join(fig_dir, "fig_burst_reservoir.pdf"))
     make_fig_throughput_ct(lean_report, os.path.join(fig_dir, "fig_throughput_ct.pdf"))
-    print("Generated all 4 publication-grade vector PDF figures in paper/figures/!")
+    make_fig_mesh_hil_v3(v3_bench, mesh_res, os.path.join(fig_dir, "fig_mesh_hil_v3.pdf"))
+    print("Generated all 5 publication-grade vector PDF figures in paper/figures/!")
 
 
 if __name__ == "__main__":

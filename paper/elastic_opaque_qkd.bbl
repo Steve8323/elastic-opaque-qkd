@@ -24,12 +24,25 @@ Ruixuan Deng, Zhengfeng Ji, Jiayu Zhang, and Li~Zhou.
   in {Rocq}, 2026.
 \newblock arXiv:2610.30645 [quant-ph].
 
+\bibitem{erbsen2019simple}
+Andres Erbsen, Jade Philipoom, Jason Gross, Robert Sloan, and Adam Chlipala.
+\newblock Simple high-level code for cryptographic arithmetic --- with proofs,
+  without compromises.
+\newblock In {\em Proceedings of the 2019 IEEE Symposium on Security and
+  Privacy (S\&P)}, pages 1202--1219. IEEE, 2019.
+
 \bibitem{etsi2019qkd014}
 {ETSI ISG QKD}.
 \newblock Quantum key distribution ({QKD}); protocol and data format of
   {REST}-based key delivery {API}.
 \newblock Technical Report ETSI GS QKD 014 V1.1.1, European Telecommunications
   Standards Institute, February 2019.
+
+\bibitem{etsi2020qkd004}
+{ETSI ISG QKD}.
+\newblock Quantum key distribution ({QKD}); application interface.
+\newblock Technical Report ETSI GS QKD 004 V2.1.1, European Telecommunications
+  Standards Institute, August 2020.
 
 \bibitem{gilbert1974codes}
 Edgar~N. Gilbert, F.~Jessie MacWilliams, and Neil J.~A. Sloane.
@@ -46,6 +59,12 @@ Russell Impagliazzo, Leonid~A. Levin, and Michael Luby.
 \newblock Pseudo-random generation from one-way functions.
 \newblock In {\em Proceedings of the 21st Annual ACM Symposium on Theory of
   Computing (STOC)}, pages 12--24, 1989.
+
+\bibitem{lim2014concise}
+Charles Ci~Wen Lim, Marcos Curty, Nino Walenta, Feihu Xu, and Hugo Zbinden.
+\newblock Concise security bounds for practical decoy-state quantum key
+  distribution.
+\newblock {\em Physical Review A}, 89(2):022307, 2014.
 
 \bibitem{lo2005decoy}
 Hoi-Kwong Lo, Xiongfeng Ma, and Kai Chen.
@@ -73,6 +92,12 @@ Oscar Reparaz, Josep Balasch, and Ingrid Verbauwhede.
 Claude~E. Shannon.
 \newblock Communication theory of secrecy systems.
 \newblock {\em Bell System Technical Journal}, 28(4):656--715, 1949.
+
+\bibitem{vandenhooff2015vuvuzela}
+Jelle van~den Hooff, David Lazar, Matei Zaharia, and Nickolai Zeldovich.
+\newblock Vuvuzela: Scalable private messaging resistant to traffic analysis.
+\newblock In {\em Proceedings of the 25th Symposium on Operating Systems
+  Principles (SOSP)}, pages 137--152. ACM, 2015.
 
 \bibitem{wegman1981new}
 Mark~N. Wegman and J.~Lawrence Carter.

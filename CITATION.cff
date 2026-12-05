@@ -1,11 +1,11 @@
 cff-version: 1.2.0
-message: "If you use ElasticOpaque-QKD, my Lean 4 formalization, or the constant-time Mersenne-127 QKD engine, please cite this work."
+message: "If you use ElasticOpaque-QKD, ElasticMesh-QKD, my Lean 4 formalization, verified constant-time code generator, or mTLS ETSI-014/004 HIL engine, please cite this work."
 title: "Traffic-Hiding Quantum Key Distribution Beyond Shannon's Deterministic Key Barrier"
 type: software
 authors:
   - family-names: "Hou"
     given-names: "Steven"
-version: "2.0.0"
+version: "3.0.0"
 date-released: "2026-12-04"
 repository-code: "https://github.com/Steve8323/elastic-opaque-qkd"
 license: "MIT"
@@ -14,7 +14,9 @@ keywords:
   - bb84
   - lean4
   - formal-verification
+  - verified-codegen
   - traffic-analysis-resistance
   - constant-time-cryptography
   - wegman-carter-mac
   - etsi-qkd-014
+  - etsi-qkd-004
