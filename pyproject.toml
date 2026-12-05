@@ -4,13 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "verified-qkd"
-version = "2.0.0"
-description = "Formally verified (Lean 4.36.0) ElasticOpaque-QKD v2, 68.9 Gbps certified M127 constant-time C engine, and ETSI GS QKD 014 stack"
+version = "3.0.0"
+description = "Formally verified (Lean 4.36.0) ElasticOpaque/ElasticMesh-QKD, Lean->C11 CT codegen (68.15 Gbps M127 MAC), and mTLS ETSI GS QKD 014/004 HIL stack"
 requires-python = ">=3.11"
 dependencies = [
     "numpy>=1.26",
     "scipy>=1.11",
     "matplotlib>=3.8",
+    "cryptography>=41.0",
 ]
 
 [project.scripts]
