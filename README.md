@@ -95,6 +95,19 @@ Explicit residual TCB: the Lean 4 kernel (`leanchecker`), the `renderMiniCFunc` 
 
 ---
 
+## Repository Layout
+
+| Path | Contents |
+|---|---|
+| [`lean/`](lean/) | Zero-Mathlib Lean 4.36.0 proofs (`30` files, `17,087` LOC, `654` theorems), `MiniCSound` compiler pass, `qkd_codegen`, and `qkd_arm64_audit`. |
+| [`c_engine/`](c_engine/) | Auto-generated [`verified_generated_m127.h`](c_engine/verified_generated_m127.h), C11 framing/MAC engines (`verified_qkd_v3.c`, `elastic_qkd.c`), Dudect harness, and OpenSSL 3 baseline harness (`bench_baselines.c`). |
+| [`python/verified_qkd/`](python/verified_qkd/) | Reference framing/QKD modules, Lim et al. (2014) finite-size decoy-state rate model (`optical_trace.py`), mutual-TLS ETSI GS QKD 014/004 server & client (`etsi_hil.py`), and multi-hop mesh simulator (`mesh.py`). |
+| [`tests/`](tests/) | End-to-end `pytest` suite (`59` tests covering QKD primitives, Lean codegen parity, `MiniC` delegation, ARM64 disassembly rejection, OpenSSL baselines, and live mTLS mesh fault injection). |
+| [`scripts/`](scripts/) | Reproducible benchmark runners (`bench_paper_eval.py`, `bench_mesh_hil.py`), paper figure generator (`generate_paper_figures.py`), and check scripts. |
+| [`paper/`](paper/) | 18-page preprint ([`elastic_opaque_qkd.pdf`](paper/elastic_opaque_qkd.pdf)), LaTeX source ([`elastic_opaque_qkd.tex`](paper/elastic_opaque_qkd.tex)), BibTeX ([`references.bib`](paper/references.bib), 38 entries), and vector figures. |
+
+---
+
 ## Quick Start
 
 ```bash
@@ -110,4 +123,19 @@ make bench-baselines && PYTHONPATH=python python3 scripts/bench_paper_eval.py
 
 # 4. Run full test suite (59/59 pytest)
 make test
+```
+
+---
+
+## Citation
+
+If you use this code, formalization, or preprint, please cite it using [`CITATION.cff`](CITATION.cff) or:
+
+```bibtex
+@misc{hou2026elasticopaque,
+  author       = {Steven Hou},
+  title        = {Traffic-Hiding Quantum Key Distribution Beyond Shannon's Deterministic Key Barrier},
+  year         = {2026},
+  howpublished = {\url{https://github.com/Steve8323/elastic-opaque-qkd}}
+}
 ```
