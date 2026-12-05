@@ -73,7 +73,7 @@ def make_fig_architecture(out_path: str) -> None:
     ax.set_ylim(0, 1)
     ax.axis("off")
 
-    ax.text(0.50, 0.96, "Unified ElasticOpaque & ElasticMesh-QKD Architecture: Reservoir, Verified Codegen & Local-QRNG Framing",
+    ax.text(0.50, 0.96, "ElasticOpaque-QKD & ElasticMesh-QKD Architecture: Reservoir, Verified Codegen & Local-QRNG Framing",
             fontsize=10.6, fontweight="bold", color=NAVY, ha="center", va="center")
 
     # Top row: 3 cohesive pipeline boxes

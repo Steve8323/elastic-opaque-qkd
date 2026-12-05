@@ -1,16 +1,61 @@
 \begin{thebibliography}{10}
 
+\bibitem{almeida2017jasmin}
+Jos{\'e}~Bacelar Almeida, Manuel Barbosa, Gilles Barthe, Arthur Blot, Benjamin
+  Gr{\'e}goire, Vincent Laporte, Tiago Oliveira, Hugo Pacheco, Benedikt
+  Schmidt, and Pierre-Yves Strub.
+\newblock Jasmin: High-assurance and high-speed cryptography.
+\newblock In {\em Proceedings of the 2017 ACM SIGSAC Conference on Computer and
+  Communications Security (CCS)}, pages 1807--1823. ACM, 2017.
+
+\bibitem{almeida2016verifying}
+Jos{\'e}~Bacelar Almeida, Manuel Barbosa, Gilles Barthe, Fran{\c{c}}ois
+  Dupressoir, and Michael Emmi.
+\newblock Verifying constant-time implementations.
+\newblock In {\em Proceedings of the 25th USENIX Security Symposium (USENIX
+  Security)}, pages 53--70. USENIX Association, 2016.
+
 \bibitem{bennett1984quantum}
 Charles~H. Bennett and Gilles Brassard.
 \newblock Quantum cryptography: Public key distribution and coin tossing.
 \newblock In {\em Proceedings of IEEE International Conference on Computers,
   Systems and Signal Processing}, pages 175--179, 1984.
 
+\bibitem{bernstein2005poly1305}
+Daniel~J. Bernstein.
+\newblock The {Poly1305-AES} message-authentication code.
+\newblock In {\em Fast Software Encryption (FSE 2005)}, volume 3557 of {\em
+  LNCS}, pages 32--49. Springer, 2005.
+
+\bibitem{bindel2019hybrid}
+Nina Bindel, Jacqueline Brendel, Marc Fischlin, Brian Goncalves, and Douglas
+  Stebila.
+\newblock Hybrid key encapsulation mechanisms and authenticated key exchange.
+\newblock In {\em Post-Quantum Cryptography (PQCrypto 2019)}, volume 11505 of
+  {\em LNCS}, pages 206--226. Springer, 2019.
+
 \bibitem{brassard1993secret}
 Gilles Brassard and Louis Salvail.
 \newblock Secret-key reconciliation by public discussion.
 \newblock In {\em Advances in Cryptology --- EUROCRYPT '93}, volume 765 of {\em
   LNCS}, pages 410--423. Springer, 1994.
+
+\bibitem{carter1979universal}
+J.~Lawrence Carter and Mark~N. Wegman.
+\newblock Universal classes of hash functions.
+\newblock {\em Journal of Computer and System Sciences}, 18(2):143--154, 1979.
+
+\bibitem{chaum1981untraceable}
+David Chaum.
+\newblock Untraceable electronic mail, return addresses, and digital
+  pseudonyms.
+\newblock {\em Communications of the ACM}, 24(2):84--90, 1981.
+
+\bibitem{chen2021integrated}
+Yu-Ao Chen, Qiang Zhang, Teng-Yun Chen, Wen-Qi Cai, et~al.
+\newblock An integrated space-to-ground quantum communication network over
+  4,600 kilometres.
+\newblock {\em Nature}, 589(7841):214--219, 2021.
 
 \bibitem{demoura2021lean4}
 Leonardo de~Moura and Sebastian Ullrich.
@@ -23,6 +68,13 @@ Ruixuan Deng, Zhengfeng Ji, Jiayu Zhang, and Li~Zhou.
 \newblock {FVQKD}: A formal verification of quantum key distribution security
   in {Rocq}, 2026.
 \newblock arXiv:2610.30645 [quant-ph].
+
+\bibitem{dyer2012peekaboo}
+Kevin~P. Dyer, Scott~E. Coull, Thomas Ristenpart, and Thomas Shrimpton.
+\newblock Peek-a-boo, {I} still see you: Why efficient traffic analysis
+  countermeasures fail.
+\newblock In {\em Proceedings of the 2012 IEEE Symposium on Security and
+  Privacy (S\&P)}, pages 332--346. IEEE, 2012.
 
 \bibitem{erbsen2019simple}
 Andres Erbsen, Jade Philipoom, Jason Gross, Robert Sloan, and Adam Chlipala.
@@ -60,6 +112,17 @@ Russell Impagliazzo, Leonid~A. Levin, and Michael Luby.
 \newblock In {\em Proceedings of the 21st Annual ACM Symposium on Theory of
   Computing (STOC)}, pages 12--24, 1989.
 
+\bibitem{kraft1949device}
+Leon~G. Kraft.
+\newblock A device for quantizing, grouping, and coding amplitude modulated
+  pulses.
+\newblock Master's thesis, Massachusetts Institute of Technology, 1949.
+
+\bibitem{leroy2009compcert}
+Xavier Leroy.
+\newblock Formal verification of a realistic compiler.
+\newblock {\em Communications of the ACM}, 52(7):107--115, 2009.
+
 \bibitem{lim2014concise}
 Charles Ci~Wen Lim, Marcos Curty, Nino Walenta, Feihu Xu, and Hugo Zbinden.
 \newblock Concise security bounds for practical decoy-state quantum key
@@ -71,10 +134,55 @@ Hoi-Kwong Lo, Xiongfeng Ma, and Kai Chen.
 \newblock Decoy state quantum key distribution.
 \newblock {\em Physical Review Letters}, 94(23):230504, 2005.
 
+\bibitem{lydersen2010hacking}
+Lars Lydersen, Carlos Wiechers, Christoffer Wittmann, Dominique Elser, Johannes
+  Skaar, and Vadim Makarov.
+\newblock Hacking commercial quantum cryptography systems by tailored bright
+  illumination.
+\newblock {\em Nature Photonics}, 4(10):686--689, 2010.
+
+\bibitem{mcmillan1956two}
+Brockway McMillan.
+\newblock Two inequalities implied by unique decipherability.
+\newblock {\em IRE Transactions on Information Theory}, 2(4):115--116, 1956.
+
+\bibitem{mullerquade2010longterm}
+J{\"o}rn M{\"u}ller-Quade and Dominique Unruh.
+\newblock Long-term security and universal composability.
+\newblock {\em Journal of Cryptology}, 23(4):594--671, 2010.
+
+\bibitem{nist2024fips203}
+{National Institute of Standards and Technology}.
+\newblock Module-lattice-based key-encapsulation mechanism standard.
+\newblock Technical Report FIPS PUB 203, U.S. Department of Commerce, August
+  2024.
+
+\bibitem{peev2009secoqc}
+M.~Peev, C.~Pacher, R.~All{\'e}aume, C.~Barreiro, et~al.
+\newblock The {SECOQC} quantum key distribution network in {Vienna}.
+\newblock {\em New Journal of Physics}, 11(7):075001, 2009.
+
+\bibitem{piotrowska2017loopix}
+Ania~M. Piotrowska, Jamie Hayes, Tariq Elahi, Sebastian Meiser, and George
+  Danezis.
+\newblock The {Loopix} anonymity system.
+\newblock In {\em Proceedings of the 26th USENIX Security Symposium (USENIX
+  Security)}, pages 1199--1216. USENIX Association, 2017.
+
 \bibitem{pratt1975every}
 Vaughan~R. Pratt.
 \newblock Every prime has a succinct certificate.
 \newblock {\em SIAM Journal on Computing}, 4(3):214--220, 1975.
+
+\bibitem{protzenko2020evercrypt}
+Jonathan Protzenko, Bryan Parno, Aymeric Fromherz, Chris Hawblitzel, Marina
+  Polubelova, Karthikeyan Bhargavan, Benjamin Beurdouche, Joonwon Choi, Antoine
+  Delignat-Lavaud, C{\'e}dric Fournet, Natalia Kulatova, Tahina Ramananandro,
+  Aseem Rastogi, Nikhil Swamy, Christoph~M. Wintersteiger, and Santiago
+  Zanella-B{\'e}guelin.
+\newblock {EverCrypt}: A fast, verified, cross-platform cryptographic provider.
+\newblock In {\em Proceedings of the 2020 IEEE Symposium on Security and
+  Privacy (S\&P)}, pages 983--1002. IEEE, 2020.
 
 \bibitem{renner2005security}
 Renato Renner.
@@ -87,6 +195,11 @@ Oscar Reparaz, Josep Balasch, and Ingrid Verbauwhede.
 \newblock Dude, is my code constant time?
 \newblock In {\em Design, Automation \& Test in Europe Conference \& Exhibition
   (DATE)}, pages 1697--1702. IEEE, 2017.
+
+\bibitem{sasaki2011tokyo}
+M.~Sasaki, M.~Fujiwara, H.~Ishizuka, W.~Klaus, et~al.
+\newblock Field test of quantum key distribution in the {Tokyo} {QKD} network.
+\newblock {\em Optics Express}, 19(11):10387--10409, 2011.
 
 \bibitem{shannon1949communication}
 Claude~E. Shannon.

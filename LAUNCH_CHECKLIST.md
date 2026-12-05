@@ -23,7 +23,7 @@ Live repository: `https://github.com/Steve8323/elastic-opaque-qkd` (embedded in 
 - **Title**:
   > Traffic-Hiding Quantum Key Distribution Beyond Shannon's Deterministic Key Barrier
 - **Comments field**:
-  > 16 pages (main body + Appendices A-C), 5 figures, 7 tables. Pure zero-Mathlib Lean 4.36.0 formalization (30 files, 17,087 LOC, 654 theorems, 204 kernel-audited, 0 sorry, leanchecker passed), stateful adaptive-cursor multi-block and zero-QKD-cost PQ-hybrid dual-fallback proofs, mechanized MiniC compiler soundness feeding deterministic Lean->C11 constant-time codegen, verified ARM64 disassembly checker (75.77 Gbps IT M127 MAC beating OpenSSL 3 Poly1305 and tracking ARMv8 AES-256-GMAC within 0.7%; dual Dudect |t|=0.49, 0.59), and live mTLS ETSI GS QKD 014/004 multi-hop ElasticMesh-QKD evaluation at https://github.com/Steve8323/elastic-opaque-qkd
+  > 18 pages (14 pp. main body, 38 references, Appendices A-C), 5 figures, 7 tables. Pure zero-Mathlib Lean 4.36.0 formalization (30 files, 17,087 LOC, 654 theorems, 204 kernel-audited, 0 sorry, leanchecker passed), stateful adaptive-cursor multi-block and zero-QKD-cost PQ-hybrid dual-fallback proofs, mechanized MiniC compiler soundness feeding deterministic Lean->C11 constant-time codegen, verified ARM64 disassembly checker (75.77 Gbps IT M127 MAC beating OpenSSL 3 Poly1305 and tracking ARMv8 AES-256-GMAC within 0.7%; dual Dudect |t|=0.49, 0.59), and live mTLS ETSI GS QKD 014/004 multi-hop ElasticMesh-QKD evaluation at https://github.com/Steve8323/elastic-opaque-qkd
 - **License**: arXiv.org perpetual non-exclusive license (or CC BY 4.0).
 
 ### IACR ePrint (`https://eprint.iacr.org/submit`)
