@@ -1018,12 +1018,14 @@
       "wire_frame_bytes": 4120,
       "component_1_direct_c11_v3_roundtrip": {
         "source": "c_engine/bench_baselines (libverified_qkd_v3.c compiled -O3 -mcpu=native)",
-        "median_us": 2.38,
-        "mean_us": 2.4364,
-        "p95_us": 2.69,
-        "encrypt_only_mean_us": 1.118,
+        "median_us": 1.98,
+        "mean_us": 1.9792,
+        "p95_us": 2.14,
+        "encrypt_only_mean_us": 1.0514,
         "samples": 200,
-        "batch_size": 100
+        "batch_size": 100,
+        "min_us": 1.79,
+        "max_us": 3.07
       },
       "component_2_python_ctypes_ffi_roundtrip": {
         "source": "VerifiedV3CEngine (mesh_hop_encrypt_ct + mesh_hop_decrypt_ct via ctypes)",
@@ -1032,7 +1034,7 @@
         "p95_us": 21.76,
         "encrypt_median_us": 4.04,
         "decrypt_median_us": 3.75,
-        "ffi_overhead_only_median_us": 5.41,
+        "ffi_overhead_only_median_us": 5.81,
         "ffi_overhead_only_mean_us": 7.27,
         "iters": 2000
       },
@@ -1094,16 +1096,6 @@
           "median_us": 0.03373,
           "mean_us": 0.0341
         }
-      },
-      "c11_lean_emitted_roundtrip_us": {
-        "samples": 200,
-        "batch_size": 100,
-        "median_us": 1.98,
-        "mean_us": 1.9792,
-        "p95_us": 2.14,
-        "min_us": 1.79,
-        "max_us": 3.07,
-        "sink_guard": 0
       }
     }
   },
