@@ -16,6 +16,9 @@ import VerifiedQKD.ElasticOpaque
 import VerifiedQKD.MersennePrimes
 import VerifiedQKD.FastMersenne
 import VerifiedQKD.ResilientElastic
+import VerifiedQKD.CodegenIR
+import VerifiedQKD.VerifiedCodegen
+import VerifiedQKD.MeshOpaque
 
 #print axioms VerifiedQKD.nat_sq_ne_two_mul_sq
 #print axioms VerifiedQKD.QSqrt2.fieldNorm_ne_zero
@@ -155,3 +158,46 @@ import VerifiedQKD.ResilientElastic
 #print axioms VerifiedQKD.ResilientElastic.superframe_beats_single_slot_mac_floor
 #print axioms VerifiedQKD.ResilientElastic.verified_64kb_superframe_m127_savings
 #print axioms VerifiedQKD.ResilientElastic.composable_elastic_v2_security
+-- v3 Innovation 1: Verified Constant-Time IR, Non-Interference & Bit-Exact Machine-Word Codegen
+#print axioms VerifiedQKD.VerifiedCodegen.ct_noninterference
+#print axioms VerifiedQKD.VerifiedCodegen.leaky_branch_rejected
+#print axioms VerifiedQKD.VerifiedCodegen.leaky_mem_rejected
+#print axioms VerifiedQKD.VerifiedCodegen.allVerifiedProgs_all_ct
+#print axioms VerifiedQKD.VerifiedCodegen.ctCondSubM127Limbs_correct
+#print axioms VerifiedQKD.VerifiedCodegen.ir_ct_cond_sub_m127_correct
+#print axioms VerifiedQKD.VerifiedCodegen.ir_m127_add_correct
+#print axioms VerifiedQKD.VerifiedCodegen.ir_m127_mul_correct
+#print axioms VerifiedQKD.VerifiedCodegen.ir_m127_fma_eq_mersenne127Fma
+#print axioms VerifiedQKD.VerifiedCodegen.ir_m127_fma_correct
+#print axioms VerifiedQKD.VerifiedCodegen.ir_m61_fma_eq_mersenne61Fma
+#print axioms VerifiedQKD.VerifiedCodegen.ir_m61_fma_correct
+#print axioms VerifiedQKD.VerifiedCodegen.ir_mesh_header_mask_ct_chaff
+#print axioms VerifiedQKD.VerifiedCodegen.ir_mesh_header_mask_ct_real
+#print axioms VerifiedQKD.VerifiedCodegen.ir_mesh_header_roundtrip
+#print axioms VerifiedQKD.VerifiedCodegen.ir_elastic_byte_select_ct_correct
+#print axioms VerifiedQKD.VerifiedCodegen.ir_elastic_byte_decrypt_ct_correct
+#print axioms VerifiedQKD.VerifiedCodegen.ir_elastic_word64_mask_ct_correct
+#print axioms VerifiedQKD.VerifiedCodegen.meshAad_pack_injective
+-- v3 Innovation 2: ElasticMesh-QKD (Multi-Hop Global Indistinguishability, Cut Converse, Anti-Tagging & Codegen Refinement)
+#print axioms VerifiedQKD.MeshOpaque.encodeMeshHeader_lt_pow32
+#print axioms VerifiedQKD.MeshOpaque.decode_encode_meshHeader
+#print axioms VerifiedQKD.MeshOpaque.encode_decode_meshHeader
+#print axioms VerifiedQKD.MeshOpaque.mesh_hop_roundtrip
+#print axioms VerifiedQKD.MeshOpaque.mesh_global_wire_indistinguishability
+#print axioms VerifiedQKD.MeshOpaque.mesh_global_wire_exact_indistinguishability
+#print axioms VerifiedQKD.MeshOpaque.mesh_multi_epoch_global_indistinguishability
+#print axioms VerifiedQKD.MeshOpaque.mesh_deterministic_cut_lower_bound
+#print axioms VerifiedQKD.MeshOpaque.mesh_elastic_cut_cost
+#print axioms VerifiedQKD.MeshOpaque.mesh_cut_elastic_kraft_converse
+#print axioms VerifiedQKD.MeshOpaque.mesh_bottleneck_survival_separation
+#print axioms VerifiedQKD.MeshOpaque.verified_metro_5node_bottleneck_survival
+#print axioms VerifiedQKD.MeshOpaque.mesh_aad_pack_lt_m127
+#print axioms VerifiedQKD.MeshOpaque.mesh_aad_pack_injective
+#print axioms VerifiedQKD.MeshOpaque.mesh_aad_mismatch_rejected
+#print axioms VerifiedQKD.MeshOpaque.mesh_cross_edge_swap_rejected
+#print axioms VerifiedQKD.MeshOpaque.mesh_cross_hop_tagging_rejected
+#print axioms VerifiedQKD.MeshOpaque.mesh_replay_rejected
+#print axioms VerifiedQKD.MeshOpaque.mesh_composable_security_bound
+#print axioms VerifiedQKD.MeshOpaque.packMeshHeader32_eq_encodeMeshHeader
+#print axioms VerifiedQKD.MeshOpaque.mesh_aad_eq_codegen_aad
+#print axioms VerifiedQKD.MeshOpaque.mesh_hop_refines_verified_ct_codegen

@@ -11,8 +11,9 @@ build/
 lean/.lake/
 lean/build/
 
-# Compiled C binaries & shared libraries (rebuilt via `make c-engine`)
+# Compiled C binaries & shared libraries (rebuilt via `make c-engine` / `make c-engine-v3`)
 c_engine/bench_qkd
+c_engine/bench_v3
 c_engine/*.dylib
 c_engine/*.so
 c_engine/*.o

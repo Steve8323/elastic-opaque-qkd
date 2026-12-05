@@ -17,4 +17,7 @@ import VerifiedQKD.ElasticOpaque
 import VerifiedQKD.MersennePrimes
 import VerifiedQKD.FastMersenne
 import VerifiedQKD.ResilientElastic
+import VerifiedQKD.CodegenIR
+import VerifiedQKD.VerifiedCodegen
+import VerifiedQKD.MeshOpaque
 import VerifiedQKD.Audit
