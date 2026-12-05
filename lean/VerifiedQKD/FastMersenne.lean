@@ -245,7 +245,7 @@ def M127 : Nat := 2 ^ 127 - 1
 
 /--
   Zero-division, branchless Fused Multiply-Add modulo `M127 = 2^127 - 1`:
-  Computes `(w + r * acc) mod (2^127 - 1)` for any 120-bit word `w < 2^120` using ONLY:
+  Computes `(w + r * acc) mod (2^127 - 1)` for any field elements `w, r, acc < M127` using ONLY:
     - 1 × 128×128→256-bit multiply-add
     - 1 × bit-mask (`& M127`) + 1 × right-shift (`>> 127`) + 1 × 128-bit add
     - 1 × branchless conditional subtract!

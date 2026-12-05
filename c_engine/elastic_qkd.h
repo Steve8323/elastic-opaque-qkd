@@ -23,7 +23,7 @@ typedef struct {
  * Proven exact in Lean 4: VerifiedQKD.FastMersenne.mersenne61_fma_exact */
 uint64_t qkd_mersenne61_fma(uint64_t w, uint64_t r, uint64_t acc);
 
-/* Branchless zero-division Mersenne 2^127-1 FMA: (w + r * acc) mod (2^127 - 1) for w < 2^120.
+/* Branchless zero-division Mersenne 2^127-1 FMA: (w + r * acc) mod (2^127 - 1) for w, r, acc < 2^127 - 1.
  * Proven exact in Lean 4: VerifiedQKD.FastMersenne.mersenne127_fma_exact */
 qkd_u128_t qkd_mersenne127_fma(qkd_u128_t w, qkd_u128_t r, qkd_u128_t acc);
 
@@ -96,7 +96,7 @@ int qkd_elastic_decrypt_ct(
  *   - Authenticates (epoch_id, slot_seq) AAD prefix inside F_{2^127-1} (< 2^-118 forgery on 4 KB,
  *     < 2^-114 on 64 KB superframes!).
  *   - Shared QKD encryption bits consumed:
- *       CHAFF (is_real == 0): 1 bit (flag only! Total 1 + 127 = 128 bits even on 64 KB superframes -> 4,112x less!)
+ *       CHAFF (is_real == 0): 1 bit (flag only! Total 1 + 127 = 128 bits even on 64 KB superframes -> 4,097x vs 64 KB / 4,112x vs 16x4 KB!)
  *       REAL  (is_real == 1): 24 bits (header) + 8 * msg_len bits (+ 127-bit MAC pad).
  *   - Pure compiler-barrier bitmask constant-time (zero secret-dependent branches in ARM64/x86-64 asm!).
  */

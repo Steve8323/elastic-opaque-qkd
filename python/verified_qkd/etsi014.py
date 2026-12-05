@@ -240,8 +240,8 @@ class BitKeyCursor:
         self.bit_pos += n_bits
 
 
-def _sample_m127_unbiased(raw16: bytes) -> int:
-    """Unbiased 127-bit field element in [0, 2^127 - 1) matching Lean's `List.range (2^127 - 1)`."""
+def _sample_m127_field(raw16: bytes) -> int:
+    """Near-uniform 127-bit field element in [0, 2^127 - 1) (TV distance 2^-127 from exact uniform)."""
     val = int.from_bytes(raw16[:16], "little") & ((1 << 127) - 1)
     # 127-bit value equals 2^127-1 with probability 2^-127; fold only that single value to 0
     return 0 if val == MERSENNE_127 else val
@@ -289,11 +289,11 @@ def run_etsi014_elastic_demo(
 
         status_before = alice_cli.get_status("SAE-BOB")
 
-        # Fetch 1 reusable session key (128b -> unbiased 127b Mersenne-127 r in [0, M127)) via ETSI 014!
+        # Fetch 1 reusable session key (128b -> near-uniform 127b Mersenne-127 r in [0, M127)) via ETSI 014!
         (r_kid, r_bytes) = alice_cli.get_enc_keys("SAE-BOB", number=1, size=128)[0]
         (_, r_bytes_bob) = bob_cli.get_dec_keys("SAE-ALICE", [r_kid])[0]
         assert r_bytes == r_bytes_bob
-        poly_r127 = _sample_m127_unbiased(r_bytes)
+        poly_r127 = _sample_m127_field(r_bytes)
 
         # Verify strict single-use zeroization on Bob KME: requesting same key_ID again MUST fail (HTTP 404)!
         zeroized_ok = False
@@ -349,8 +349,8 @@ def run_etsi014_elastic_demo(
 
         for seq, payload in enumerate(frames_in):
             # Per-slot MAC pad indexed strictly by (epoch=0, seq) — decoupled from variable enc cursor!
-            poly_pad127_a = _sample_m127_unbiased(alice_ep0_pads[seq * 16 : (seq + 1) * 16])
-            poly_pad127_b = _sample_m127_unbiased(bob_ep0_pads[seq * 16 : (seq + 1) * 16])
+            poly_pad127_a = _sample_m127_field(alice_ep0_pads[seq * 16 : (seq + 1) * 16])
+            poly_pad127_b = _sample_m127_field(bob_ep0_pads[seq * 16 : (seq + 1) * 16])
             assert poly_pad127_a == poly_pad127_b
 
             # Exact bit-granular key slices (only `ct.qkd_enc_bits_consumed` bits are consumed!)
@@ -416,7 +416,7 @@ def run_etsi014_elastic_demo(
         assert a_enc.bit_pos + 127 + 10 * 127 == total_elastic_qkd_bits, "Exact bit-cursor accounting mismatch!"
 
         # Active Attack Test D: Hard blackout -> Clean ETSI QKD-014 Epoch 1 resynchronization!
-        ep1_pad = _sample_m127_unbiased(alice_ep1[:16])
+        ep1_pad = _sample_m127_field(alice_ep1[:16])
         ep1_hdr = alice_ep1[16:19]
         ep1_body = alice_ep1[19 : 19 + cap_bytes]
         if len(ep1_body) < cap_bytes:

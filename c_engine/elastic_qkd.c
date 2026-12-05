@@ -119,7 +119,7 @@ static inline __uint128_t m127_add(__uint128_t a, __uint128_t b) {
 
 /*
  * Exact zero-division branchless FMA modulo 2^127 - 1:
- *   Computes (w + r * acc) mod (2^127 - 1) for any 120-bit word w < 2^120 and r, acc < M127.
+ *   Computes (w + r * acc) mod (2^127 - 1) for ANY field elements w, r, acc < M127.
  *   Proven 100% exact with ONE fold + ONE conditional subtract in Lean 4:
  *   VerifiedQKD.FastMersenne.mersenne127_fma_exact!
  */
@@ -131,8 +131,8 @@ static inline __uint128_t m127_fma_inline(__uint128_t w, __uint128_t r, __uint12
     uint64_t w0 = (uint64_t)w;
     uint64_t w1 = (uint64_t)(w >> 64);
 
-    /* Exact 256-bit product + 120-bit word addition, guaranteed overflow-free:
-     *   r1, a1 < 2^63; w1 < 2^56 => m1 < 2^127 + 2^64 + 2^56 < 2^128!
+    /* Exact 256-bit product + 127-bit field element addition, guaranteed overflow-free:
+     *   r1, a1, w1 < 2^63 => m1 <= (2^64-1)(2^63-1) + (2^64-1) + (2^63-1) = 2^127 - 1 < 2^128!
      *   m2 < 2^127 + 2^64 < 2^128; hi128 < 2^126 + 2^64 < 2^127! */
     __uint128_t t0 = (__uint128_t)r0 * (__uint128_t)a0 + (__uint128_t)w0;
     uint64_t limb0 = (uint64_t)t0;

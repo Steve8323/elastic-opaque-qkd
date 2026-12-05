@@ -5,10 +5,10 @@
 [![Theorems](https://img.shields.io/badge/Theorems-459%20(131%20Audited)-A78BFA?style=flat-square)](#formal-proof-architecture-21-submodules--root-22-files-10221-loc-459-theorems-131-audited)
 [![Verified Engine](https://img.shields.io/badge/M127--AAD--MAC-68.86%20Gbps%20%7C%200%20Secret%20Branches-34D399?style=flat-square)](#performance-ladder-single-core-apple-silicon)
 [![Tests](https://img.shields.io/badge/pytest-26%2F26%20passing-34D399?style=flat-square)](#quick-start)
-[![Preprint](https://img.shields.io/badge/Paper-PDF%20(arXiv--ready)-38BDF8?style=flat-square)](paper/elastic_opaque_qkd.pdf)
+[![Preprint](https://img.shields.io/badge/Paper-PDF%20(13%20pp.%2C%20arXiv--ready)-38BDF8?style=flat-square)](paper/elastic_opaque_qkd.pdf)
 [![License: MIT](https://img.shields.io/badge/License-MIT-94A3B8?style=flat-square)](LICENSE)
 
-> **Preprint & Reproducibility**: Read the full preprint ([`paper/elastic_opaque_qkd.pdf`](paper/elastic_opaque_qkd.pdf) | LaTeX source [`paper/elastic_opaque_qkd.tex`](paper/elastic_opaque_qkd.tex)), or reproduce everything in one command with `make all` ([`Makefile`](Makefile)). Citation metadata is included in [`CITATION.cff`](CITATION.cff).
+> **Preprint & Reproducibility**: Read the full 13-page preprint ([`paper/elastic_opaque_qkd.pdf`](paper/elastic_opaque_qkd.pdf) | LaTeX source [`paper/elastic_opaque_qkd.tex`](paper/elastic_opaque_qkd.tex)), or reproduce everything in one command with `make all` ([`Makefile`](Makefile)). Citation metadata is included in [`CITATION.cff`](CITATION.cff).
 
 **VerifiedQKD** pairs a **zero-dependency, pure Lean 4.36.0 formalization** (`10,221` LOC across `21` submodules + `1` root file = `22` files, `459` theorems [`367` public], `131` flagship theorems axiom-audited, `0 sorry`, `0` custom axioms, standalone `leanchecker` passed on `64/64` jobs) with a **hardened 68.9 Gbps constant-time C engine over the Lean-certified 39-digit Mersenne prime $2^{127}-1$**, **live ETSI GS QKD 014 v1.1.1 KME REST servers** with decoupled `(epoch, seq)` MAC pads and bit-granular encryption key advancement, and a complete Python BB84/Decoy-State simulator.
 
