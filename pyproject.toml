@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "verified-qkd"
-version = "4.0.0"
+version = "4.0.1"
 description = "Formally verified (Lean 4.36.0, 654 thms) ElasticOpaque/ElasticMesh-QKD, Lean->MiniC->C11 CT codegen + ARM64 binary verifier (75.77 Gbps M127 MAC), and mTLS ETSI GS QKD 014/004 HIL stack"
 requires-python = ">=3.11"
 dependencies = [

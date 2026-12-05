@@ -43,9 +43,9 @@ Standard QKD with a one-time pad hides message contents but leaks packet lengths
      - `140 km` bottleneck overload (`6.30×` physical QKD rate): `10/10` (`100%`) lossless, `73.88×` key reduction, `30` graceful `128`-bit chaff backpressure events, `0` vs. `58/60` E5 starvation (`3.33%` deterministic uptime).
      - `1–8` hop chains (`50–400 km`): `100%` lossless, exact `H`-epoch latency, `19.64×` savings, amortized mTLS slab cost of `4.32 µs` per `128`-bit elastic chaff slot.
 
-![ElasticOpaque-QKD: 4,112x Less Key & +180.7 km Fiber at 115-Bit IT Auth](twitter/fig8_elastic_opaque_breakthrough.png)
+![ElasticOpaque-QKD & ElasticMesh-QKD Architecture: Reservoir, Verified Codegen & Local-QRNG Framing](twitter/fig_v4_architecture.png)
 
-![68.9 Gbps Certified 127-Bit Constant-Time QKD Engine + ETSI QKD-014](twitter/fig9_multigbps_verified_engine.png)
+![Apple M4 Lean-Emitted IT M127 vs OpenSSL 3 Baselines and Live 5-Node Metro QKD Mesh Workloads](twitter/fig_v4_eval.png)
 
 ---
 

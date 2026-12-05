@@ -1,5 +1,5 @@
 name = "verified_qkd"
-version = "4.0.0"
+version = "4.0.1"
 defaultTargets = ["VerifiedQKD", "qkd_verify", "qkd_engine", "qkd_codegen", "qkd_arm64_audit"]
 
 [[lean_lib]]

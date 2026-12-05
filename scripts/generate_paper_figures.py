@@ -134,7 +134,7 @@ def make_fig_architecture(out_path: str) -> None:
 
     # Bottom dual-fallback & security strip inside box
     ax.text(0.50, 0.102,
-            "Dual-Fallback PQ-Hybrid: Optional ⊕ S_PQC (ChaCha20, 0 extra QKD bits) survives broken PQC (IT Δ≤2ε_PA) OR Trojan-horse QKD (≤2ε_PQC)",
+            "Dual-Fallback PQ-Hybrid: Optional ⊕ S_PQC (ChaCha20, 0 extra QKD bits) survives broken PQC (IT Δ≤2ε_PA) OR compromised QKD (≤2ε_PQC)",
             fontsize=6.9, fontweight="bold", color=AMBER, ha="center", va="center")
     ax.text(0.50, 0.062,
             "Wire View: Exact uniform for Real & Chaff  •  Drop ⇒ Cached retransmit (0 key, 0 leak)  •  Swap/Replay/Tagging ⇒ Rejected (< 2⁻¹¹⁸ @ 4 KB)",
@@ -487,7 +487,7 @@ def make_fig_mesh_hil_v3(v3_bench: dict, mesh_res: dict, out_path: str) -> None:
 
     ax2.text(
         0.985, 0.97,
-        f"12 Lean-emitted CT kernels\n0 branches, 0 divs (otool)\n"
+        f"12 Lean CT kernels (8 exported)\n0 secret br, 0 divs (otool)\n"
         f"Dudect real/chaff |t|={abs(du_rc['welch_t_stat']):.2f}\n"
         f"Dudect tag ok/bad |t|={abs(du_tg['welch_t_stat']):.2f}",
         transform=ax2.transAxes, ha="right", va="top", fontsize=6.4, fontweight="bold", color=TEAL,
