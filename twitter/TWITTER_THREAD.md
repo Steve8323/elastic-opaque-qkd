@@ -1,6 +1,6 @@
 # Twitter / X Launch Kit — `VerifiedQKD` + `ElasticOpaque-QKD v2` + 68.9 Gbps Certified M127 Engine
 
-Backed strictly by our verified Lean 4.36.0 proofs (`10,221` LOC across `21` submodules + root = `22` files, `459` theorems, `131` audited, `0 sorry`, `0` custom axioms, zero Mathlib, `leanchecker` passed on `64/64` jobs), our hardened constant-time C engine over Lean-certified `2^127 - 1` (`68.86 Gbps` M127 AAD Poly-MAC, `33.79 Gbps` CT Enc+MAC, `17.74 Gbps` peak full round-trip, **0 secret ARM64 conditional branches**, Welch `|t| = 1.97 < 4.5`), live ETSI GS QKD 014 KME servers with decoupled `(epoch, seq)` MAC pads + bit-granular encryption key advancement, and `26/26` passing tests.
+Backed strictly by my verified Lean 4.36.0 proofs (`10,221` LOC across `21` submodules + root = `22` files, `459` theorems, `131` audited, `0 sorry`, `0` custom axioms, zero Mathlib, `leanchecker` passed on `64/64` jobs), my hardened constant-time C engine over Lean-certified `2^127 - 1` (`68.86 Gbps` M127 AAD Poly-MAC, `33.79 Gbps` CT Enc+MAC, `17.74 Gbps` peak full round-trip, **0 secret ARM64 conditional branches**, Welch `|t| = 1.97 < 4.5`), live ETSI GS QKD 014 KME servers with decoupled `(epoch, seq)` MAC pads + bit-granular encryption key advancement, and `26/26` passing tests.
 
 ---
 
@@ -78,7 +78,7 @@ Underneath sits the complete verified BB84 + finite-key post-processing loop:
 
 Final numbers: **10,221 LOC of pure Lean 4** (`21` submodules + root = `22` files, zero Mathlib), **459 theorems**, **131 audited flagship theorems**, **0 `sorry`**, **0 custom axioms**, **`leanchecker` passed (64/64 jobs)**, **26/26 pytest passing** (including automated ARM64 disassembly CT audit!).
 
-Honest scope: Classic BB84/GLLP/Cascade/LHL/Wegman–Carter formalize textbook foundations (for coherent-attack quantum EUR in Rocq/Lean, see FVQKD arXiv:2610.30645 & QCrypt 2026). Our contributions are **`ElasticOpaque-QKD v2` + Online Elastic Kraft–Shannon + Superframe/Burst separations**, **zero-Mathlib primality of `2¹²⁷−1` + active-adversary/reservoir proofs**, and the **68.9 Gbps zero-secret-branch M127 engine + ETSI QKD-014**.
+Honest scope: Classic BB84/GLLP/Cascade/LHL/Wegman–Carter formalize textbook foundations (for coherent-attack quantum EUR in Rocq/Lean, see FVQKD arXiv:2610.30645 & QCrypt 2026). My contributions are **`ElasticOpaque-QKD v2` + Online Elastic Kraft–Shannon + Superframe/Burst separations**, **zero-Mathlib primality of `2¹²⁷−1` + active-adversary/reservoir proofs**, and the **68.9 Gbps zero-secret-branch M127 engine + ETSI QKD-014**.
 
 Reproduce everything:
 ```

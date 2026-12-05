@@ -167,8 +167,8 @@ def make_fig_fiber_survival(out_path: str) -> None:
              "o", color=TEAL, ms=6.0, zorder=5)
     ax1.annotate(
         f"10% duty: {p10['max_km_superframe_64kb_m127']:.1f} km\n(+{p10['extra_fiber_km_superframe']:.1f} km)",
-        xy=(10.0, p10["max_km_superframe_64kb_m127"]), xytext=(11.5, 108),
-        fontsize=8.0, fontweight="bold", color=NAVY,
+        xy=(10.0, p10["max_km_superframe_64kb_m127"]), xytext=(5.5, 112),
+        fontsize=7.9, fontweight="bold", color=NAVY,
         bbox=dict(boxstyle="round,pad=0.3", fc="white", ec=TEAL, lw=1.0),
         arrowprops=dict(arrowstyle="->", color=TEAL, lw=1.2),
     )
@@ -211,9 +211,9 @@ def make_fig_fiber_survival(out_path: str) -> None:
     ratios = ["1.0×", "1,535×", "257×", "4,112×"]
     for idx_b, (bar, val, rat) in enumerate(zip(b2, elas_costs, ratios)):
         lbl = f"{val:,}b\n({rat})" if val < 10000 else "524kb"
-        x_pos = bar.get_x() + bar.get_width() / 2 + (0.06 if idx_b in (0, 2, 3) else 0.03)
+        x_pos = bar.get_x() + bar.get_width() / 2 + (0.09 if idx_b in (1, 3) else 0.06)
         ax2.text(x_pos, val * 1.24, lbl,
-                 ha="center", va="bottom", fontsize=6.8, fontweight="bold", color=TEAL)
+                 ha="center", va="bottom", fontsize=6.5, fontweight="bold", color=TEAL)
     ax2.legend(loc="upper right", fontsize=7.2, frameon=True, facecolor="white", edgecolor="#CBD5E1")
 
     fig.savefig(out_path, bbox_inches="tight", facecolor="white")
