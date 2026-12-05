@@ -1,5 +1,5 @@
 """
-Generate 5 publication-grade light-mode vector PDF figures for the arXiv / IACR ePrint paper
+Generate 6 publication-grade light-mode vector PDF figures for the arXiv / IACR ePrint / Big-4 paper
 (`paper/elastic_opaque_qkd.tex`), driven directly from real verified simulation & C benchmarks.
 """
 
@@ -65,77 +65,80 @@ def _box(ax, x, y, w, h, fc, ec, lw=1.2, r=0.015):
 
 
 def make_fig_architecture(out_path: str) -> None:
-    """Fig 1: Clean Academic Protocol Architecture & Decoupled Constant-Rate QKD Reservoir."""
+    """Fig 1: Unified ElasticOpaque / ElasticMesh-QKD Architecture, Verified Codegen & Dual-Fallback Framing."""
     _pub_style()
-    fig = plt.figure(figsize=(10.5, 4.5), facecolor="white")
+    fig = plt.figure(figsize=(10.5, 4.75), facecolor="white")
     ax = fig.add_axes([0, 0, 1, 1], facecolor="white")
     ax.set_xlim(0, 1)
     ax.set_ylim(0, 1)
     ax.axis("off")
 
-    ax.text(0.50, 0.955, "ElasticOpaque-QKD v2 Architecture: Decoupled Reservoir, Local-QRNG Padding & Certified M127 AAD",
-            fontsize=11.0, fontweight="bold", color=NAVY, ha="center", va="center")
+    ax.text(0.50, 0.96, "Unified ElasticOpaque & ElasticMesh-QKD Architecture: Reservoir, Verified Codegen & Local-QRNG Framing",
+            fontsize=10.6, fontweight="bold", color=NAVY, ha="center", va="center")
 
-    # Top row: Constant-Rate QKD Producer -> Local Ring Buffer -> ETSI QKD-014 Epochs
-    _box(ax, 0.02, 0.62, 0.27, 0.26, "#EFF6FF", BLUE, lw=1.4)
-    ax.text(0.155, 0.835, "1. Constant-Rate QKD Link", fontsize=9.3, fontweight="bold", color=BLUE, ha="center", va="center")
-    ax.text(0.155, 0.725,
-            "BB84 (Single Photons) + Cascade EC\n+ Toeplitz PA at fixed cadence R_QKD\nStrictly independent of app traffic\n→ Joint (QKD_tx, Wire) Δ ≤ 2ε_PA",
-            fontsize=8.0, color=NAVY, ha="center", va="center", linespacing=1.35)
+    # Top row: 3 cohesive pipeline boxes
+    _box(ax, 0.02, 0.625, 0.285, 0.275, "#EFF6FF", BLUE, lw=1.4)
+    ax.text(0.1625, 0.855, "1. Constant-Rate QKD & Reservoir", fontsize=8.9, fontweight="bold", color=BLUE, ha="center", va="center")
+    ax.text(0.1625, 0.735,
+            "BB84 / Lim-2014 Decoy + Cascade + PA\nBounded ring buffer (local zeroize overflow)\nStateful BitKeyCursor across R PA blocks\n→ Adaptive TV ≤ 2·R·ε_PA (block-tight)",
+            fontsize=7.6, color=NAVY, ha="center", va="center", linespacing=1.36)
 
-    _box(ax, 0.345, 0.62, 0.29, 0.26, "#ECFDF5", TEAL, lw=1.4)
-    ax.text(0.49, 0.835, "2. Bounded Local Ring Reservoir", fontsize=9.3, fontweight="bold", color=TEAL, ha="center", va="center")
-    ax.text(0.49, 0.725,
-            "Capacity C_max (overflow zeroized locally)\nCharges during idle slots (+R_QKD − R_chaff)\nSustains 100%-peak bursts above R_QKD\nNo back-pressure signal on fiber",
-            fontsize=8.0, color=NAVY, ha="center", va="center", linespacing=1.35)
+    _box(ax, 0.352, 0.625, 0.296, 0.275, "#ECFDF5", TEAL, lw=1.4)
+    ax.text(0.50, 0.855, "2. mTLS ETSI-014/004 & Mesh Relays", fontsize=8.9, fontweight="bold", color=TEAL, ha="center", va="center")
+    ax.text(0.50, 0.735,
+            "ECDSA P-256 mTLS KMEs (atomic zeroize)\nDecoupled (e, s) MAC pads + disjoint resync\nSynchronous trusted-node multi-hop mesh\nHTTP 503 / reservoir → 128b chaff fallback",
+            fontsize=7.6, color=NAVY, ha="center", va="center", linespacing=1.36)
 
-    _box(ax, 0.69, 0.62, 0.29, 0.26, "#F5F3FF", PURPLE, lw=1.4)
-    ax.text(0.835, 0.835, "3. ETSI GS QKD 014 Epoch Slabs", fontsize=9.3, fontweight="bold", color=PURPLE, ha="center", va="center")
-    ax.text(0.835, 0.725,
-            "REST /enc_keys & /dec_keys (zeroized)\nDecoupled (e, s) MAC pads + bit enc cursor\nBlackout-only resync → e + 1 (0 reuse)\n1 reusable r ∈ F_{2¹²⁷−1} + per-slot u_{e,s}",
-            fontsize=7.8, color=NAVY, ha="center", va="center", linespacing=1.35)
+    _box(ax, 0.695, 0.625, 0.285, 0.275, "#F5F3FF", PURPLE, lw=1.4)
+    ax.text(0.8375, 0.855, "3. Lean 4 Verified CT Codegen", fontsize=8.9, fontweight="bold", color=PURPLE, ha="center", va="center")
+    ax.text(0.8375, 0.735,
+            "CodegenIR + MiniCSound → qkd_codegen\n12 straight-line C11 CT kernels (0-B diff)\nqkd_arm64_audit: 0 br / 0 div in 8 kernels\n68.7 Gbps M127 MAC · Dual Dudect PASS",
+            fontsize=7.6, color=NAVY, ha="center", va="center", linespacing=1.36)
 
-    ax.annotate("", xy=(0.342, 0.75), xytext=(0.294, 0.75), arrowprops=dict(arrowstyle="->", color=NAVY, lw=1.4))
-    ax.annotate("", xy=(0.686, 0.75), xytext=(0.639, 0.75), arrowprops=dict(arrowstyle="->", color=NAVY, lw=1.4))
+    ax.annotate("", xy=(0.349, 0.76), xytext=(0.308, 0.76), arrowprops=dict(arrowstyle="->", color=NAVY, lw=1.4))
+    ax.annotate("", xy=(0.692, 0.76), xytext=(0.651, 0.76), arrowprops=dict(arrowstyle="->", color=NAVY, lw=1.4))
 
-    # Bottom panel: Exact Constant-Width Wire Slot Layout (Real vs Chaff)
-    _box(ax, 0.02, 0.05, 0.96, 0.49, LIGHT_BG, "#64748B", lw=1.2)
-    ax.text(0.50, 0.505, "4. Constant-Width (3 + B)-Byte Wire Frame + Certified 127-Bit Mersenne-127 AAD Tag  (Exact 0.0-Bit Wire Leakage)",
-            fontsize=9.4, fontweight="bold", color=NAVY, ha="center", va="center")
+    # Bottom panel: Unified Constant-Width Wire Slot Layout (Real vs Chaff + Optional PQ-Hybrid Overlay)
+    _box(ax, 0.02, 0.04, 0.96, 0.525, LIGHT_BG, "#64748B", lw=1.2)
+    ax.text(0.50, 0.525, "4. Constant-Width Elastic Wire Frame (3+B Single-Link / 4+B Mesh) + Certified 2¹²⁷−1 AAD Tag  [Optional ⊕ S_PQC]",
+            fontsize=8.9, fontweight="bold", color=NAVY, ha="center", va="center")
 
     # Row A: REAL frame
-    ax.text(0.035, 0.395, "REAL\n(|m|=ℓ)", fontsize=8.3, fontweight="bold", color=BLUE, ha="left", va="center")
-    _box(ax, 0.115, 0.345, 0.095, 0.10, "#DBEAFE", BLUE, lw=1.1, r=0.008)
-    ax.text(0.1625, 0.395, "Flag=1\n⊕ k₀ (1b)", fontsize=7.6, fontweight="bold", color=BLUE, ha="center", va="center")
+    ax.text(0.033, 0.41, "REAL\n(|m|=ℓ)", fontsize=8.2, fontweight="bold", color=BLUE, ha="left", va="center")
+    _box(ax, 0.112, 0.358, 0.095, 0.102, "#DBEAFE", BLUE, lw=1.1, r=0.008)
+    ax.text(0.1595, 0.409, "Flag=1\n⊕ k₀ (1b)", fontsize=7.5, fontweight="bold", color=BLUE, ha="center", va="center")
 
-    _box(ax, 0.218, 0.345, 0.135, 0.10, "#DBEAFE", BLUE, lw=1.1, r=0.008)
-    ax.text(0.2855, 0.395, "Len ℓ (23b)\n⊕ k_hdr (QKD)", fontsize=7.6, fontweight="bold", color=BLUE, ha="center", va="center")
+    _box(ax, 0.215, 0.358, 0.155, 0.102, "#DBEAFE", BLUE, lw=1.1, r=0.008)
+    ax.text(0.2925, 0.409, "Meta (23b / 31b)\nnext, ttl, ℓ ⊕ k_hdr", fontsize=7.3, fontweight="bold", color=BLUE, ha="center", va="center")
 
-    _box(ax, 0.361, 0.345, 0.22, 0.10, "#BFDBFE", BLUE, lw=1.1, r=0.008)
-    ax.text(0.471, 0.395, "Payload m (8ℓ bits)\n⊕ k_body (Shared QKD)", fontsize=7.8, fontweight="bold", color=NAVY, ha="center", va="center")
+    _box(ax, 0.378, 0.358, 0.21, 0.102, "#BFDBFE", BLUE, lw=1.1, r=0.008)
+    ax.text(0.483, 0.409, "Payload m (8ℓ bits)\n⊕ k_body (Shared QKD)", fontsize=7.6, fontweight="bold", color=NAVY, ha="center", va="center")
 
-    _box(ax, 0.589, 0.345, 0.185, 0.10, "#D1FAE5", TEAL, lw=1.1, r=0.008)
-    ax.text(0.6815, 0.395, "Local QRNG Pad\n(B − ℓ bytes, 0 QKD)", fontsize=7.7, fontweight="bold", color=TEAL, ha="center", va="center")
+    _box(ax, 0.596, 0.358, 0.178, 0.102, "#D1FAE5", TEAL, lw=1.1, r=0.008)
+    ax.text(0.685, 0.409, "Local QRNG Pad\n(B − ℓ bytes, 0 QKD)", fontsize=7.5, fontweight="bold", color=TEAL, ha="center", va="center")
 
-    _box(ax, 0.782, 0.345, 0.185, 0.10, "#EDE9FE", PURPLE, lw=1.1, r=0.008)
-    ax.text(0.8745, 0.395, "M127 AAD Tag (127b)\n(epoch, seq, wire) <2⁻¹¹⁴", fontsize=7.5, fontweight="bold", color=PURPLE, ha="center", va="center")
+    _box(ax, 0.782, 0.358, 0.185, 0.102, "#EDE9FE", PURPLE, lw=1.1, r=0.008)
+    ax.text(0.8745, 0.409, "M127 AAD Tag (127b)\n(ep,edge,hop,seq) <2⁻¹¹⁴", fontsize=7.2, fontweight="bold", color=PURPLE, ha="center", va="center")
 
     # Row B: CHAFF frame
-    ax.text(0.035, 0.225, "CHAFF\n(Idle)", fontsize=8.3, fontweight="bold", color=TEAL, ha="left", va="center")
-    _box(ax, 0.115, 0.175, 0.095, 0.10, "#FEE2E2", CRIMSON, lw=1.2, r=0.008)
-    ax.text(0.1625, 0.225, "Flag=0\n⊕ k₀ (1b)", fontsize=7.6, fontweight="bold", color=CRIMSON, ha="center", va="center")
+    ax.text(0.033, 0.24, "CHAFF\n(Idle)", fontsize=8.2, fontweight="bold", color=TEAL, ha="left", va="center")
+    _box(ax, 0.112, 0.188, 0.095, 0.102, "#FEE2E2", CRIMSON, lw=1.2, r=0.008)
+    ax.text(0.1595, 0.239, "Flag=0\n⊕ k₀ (1b)", fontsize=7.5, fontweight="bold", color=CRIMSON, ha="center", va="center")
 
-    _box(ax, 0.218, 0.175, 0.556, 0.10, "#D1FAE5", TEAL, lw=1.2, r=0.008)
-    ax.text(0.496, 0.225, "Local QRNG Padding (23 header bits + all B body bytes; 0 shared QKD bits)",
-            fontsize=7.2, fontweight="bold", color=TEAL, ha="center", va="center")
+    _box(ax, 0.215, 0.188, 0.559, 0.102, "#D1FAE5", TEAL, lw=1.2, r=0.008)
+    ax.text(0.4945, 0.239, "Local QRNG Padding (23b/31b header tail + all B body bytes; 0 shared QKD bits)",
+            fontsize=7.3, fontweight="bold", color=TEAL, ha="center", va="center")
 
-    _box(ax, 0.782, 0.175, 0.185, 0.10, "#EDE9FE", PURPLE, lw=1.1, r=0.008)
-    ax.text(0.8745, 0.225, "M127 AAD Tag (127b)\nTotal Chaff = 128b", fontsize=7.4, fontweight="bold", color=PURPLE, ha="center", va="center")
+    _box(ax, 0.782, 0.188, 0.185, 0.102, "#EDE9FE", PURPLE, lw=1.1, r=0.008)
+    ax.text(0.8745, 0.239, "M127 AAD Tag (127b)\nTotal Chaff = 128b", fontsize=7.3, fontweight="bold", color=PURPLE, ha="center", va="center")
 
-    # Bottom security summary strip inside box
-    ax.text(0.50, 0.095,
-            "Wire View: Uniform 1 / 2^(24+8B) for Real & Chaff  •  Drop ⇒ Cached retransmit (0 key, 0 leak)  •  Replay/Splice ⇒ Rejected (< 2⁻¹¹⁸ @ 4 KB)",
-            fontsize=7.0, fontweight="bold", color=SLATE, ha="center", va="center")
+    # Bottom dual-fallback & security strip inside box
+    ax.text(0.50, 0.102,
+            "Dual-Fallback PQ-Hybrid: Optional ⊕ S_PQC (ChaCha20, 0 extra QKD bits) survives broken PQC (IT Δ≤2ε_PA) OR Trojan-horse QKD (≤2ε_PQC)",
+            fontsize=6.9, fontweight="bold", color=AMBER, ha="center", va="center")
+    ax.text(0.50, 0.062,
+            "Wire View: Exact uniform for Real & Chaff  •  Drop ⇒ Cached retransmit (0 key, 0 leak)  •  Swap/Replay/Tagging ⇒ Rejected (< 2⁻¹¹⁸ @ 4 KB)",
+            fontsize=6.9, fontweight="bold", color=SLATE, ha="center", va="center")
 
     fig.savefig(out_path, bbox_inches="tight", facecolor="white")
     plt.close(fig)
@@ -199,7 +202,7 @@ def make_fig_fiber_survival(out_path: str) -> None:
     b1 = ax2.bar(cx - w / 2, comp_costs, width=w, color=CRIMSON, alpha=0.85, edgecolor="#881337", lw=0.8,
                  label="CompactOpaque-M127 (16×4KB: 526,336b)")
     b2 = ax2.bar(cx + w / 2, elas_costs, width=w, color=TEAL, alpha=0.90, edgecolor="#064E3B", lw=0.8,
-                 label="ElasticOpaque v2 (Certified M127)")
+                 label="ElasticOpaque-QKD (Certified M127)")
     ax2.set_yscale("log")
     ax2.set_ylim(30, 8e6)
     ax2.set_xticks(cx)
@@ -261,7 +264,7 @@ def make_fig_burst_reservoir(out_path: str) -> None:
                label=f"100% Full-Wire Peak Burst ({r_peak_mbps:.2f} Mbps > {r_qkd_mbps:.2f} Mbps QKD)")
     ax.axvspan(12.5, 13.0, color="#DBEAFE", alpha=0.55)
 
-    ax.plot(ts, buf_elastic, color=TEAL, lw=2.5, label="ElasticOpaque-QKD v2 Reservoir (starts empty at 0 Mbit)")
+    ax.plot(ts, buf_elastic, color=TEAL, lw=2.5, label="ElasticOpaque-QKD Reservoir (starts empty at 0 Mbit)")
     ax.plot(ts, buf_compact, color=CRIMSON, lw=2.2, linestyle="--",
             label="CompactOpaque-M127 Reservoir (starts 90% full at 18 Mbit)")
 
@@ -495,6 +498,82 @@ def make_fig_mesh_hil_v3(v3_bench: dict, mesh_res: dict, out_path: str) -> None:
     plt.close(fig)
 
 
+def make_fig_v4_eval(v4_eval: dict, out_path: str) -> None:
+    """Fig 6: External OpenSSL 3 Crypto Baselines (Apple M4) + Multi-App & Duty-Cycle Mesh Scaling."""
+    _pub_style()
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.5, 4.1), dpi=300)
+    fig.subplots_adjust(wspace=0.32)
+
+    # Panel (a): External OpenSSL 3 Baselines vs Lean-Emitted IT M127 & PQ-Hybrid (64 B - 64 KB)
+    rows = v4_eval["baselines"]["results"]
+    sz_labels = [f"{r['payload_bytes']} B" if r["payload_bytes"] < 1024 else f"{r['payload_bytes']//1024} KB" for r in rows]
+    x = np.arange(len(rows))
+    ax1.grid(True, axis="y", alpha=0.7)
+
+    mac_v3 = [r["lean_v3_m127_mesh_aad_mac_gbps"] for r in rows]
+    poly1305 = [r["openssl_poly1305_mac_gbps"] for r in rows]
+    gmac = [r["openssl_aes256_gmac_gbps"] for r in rows]
+    aead_v3 = [r["lean_v3_mesh_hop_encrypt_auth_gbps"] for r in rows]
+    chacha = [r["openssl_chacha20_poly1305_encrypt_auth_gbps"] for r in rows]
+    pq_hyb = [r["pq_hybrid_encrypt_auth_gbps"] for r in rows]
+
+    ax1.plot(x, mac_v3, "-o", color=TEAL, lw=2.2, ms=5.5, label=f"Lean-Emitted IT M127 MAC ({max(mac_v3):.1f} Gbps)")
+    ax1.plot(x, gmac, "--s", color=SLATE, lw=1.6, ms=4.8, label=f"OpenSSL AES-256-GMAC ({max(gmac):.1f} Gbps)")
+    ax1.plot(x, poly1305, ":^", color=AMBER, lw=1.7, ms=5.0, label=f"OpenSSL Poly1305 MAC ({max(poly1305):.1f} Gbps)")
+    ax1.plot(x, aead_v3, "-D", color=BLUE, lw=2.0, ms=5.0, label=f"Lean-Emitted Mesh AEAD ({max(aead_v3):.1f} Gbps)")
+    ax1.plot(x, chacha, "--v", color=CRIMSON, lw=1.6, ms=4.8, label=f"OpenSSL ChaCha20-Poly1305 ({max(chacha):.1f} Gbps)")
+    ax1.plot(x, pq_hyb, "-.", color=PURPLE, lw=1.7, marker="P", ms=5.0, label=f"PQ-Hybrid Elastic (+0 QKD b, {max(pq_hyb):.1f} Gbps)")
+
+    ax1.set_ylim(0, 96)
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(sz_labels, fontsize=8.3, fontweight="bold")
+    ax1.set_ylabel("Single-Core Throughput (Gbps)", fontweight="bold")
+    ax1.set_title("(a) Apple M4: Lean-Emitted IT vs. OpenSSL 3", fontsize=9.5, fontweight="bold", pad=8)
+    ax1.legend(loc="upper left", fontsize=6.2, frameon=True, facecolor="white", edgecolor="#CBD5E1", ncol=1)
+
+    # Panel (b): Live 5-Node Metro Mesh Workload Sweep (Key Reduction + 100% Elastic Uptime vs Deterministic Collapse)
+    sweep = v4_eval["duty_cycle_sweep"]["sweep"]
+    ma = v4_eval["multi_app_trace"]
+    ov = v4_eval["duty_cycle_sweep"]["bottleneck_140km_overload_stress"]
+
+    w_labels = ["5%\nDuty", "15%\nDuty", "30%\nDuty", "50%\nDuty", "Multi-App\n(6s Trace)", "140km\nOverload"]
+    red_x = [
+        sweep[0]["mesh_key_reduction_x"],
+        sweep[1]["mesh_key_reduction_x"],
+        sweep[2]["mesh_key_reduction_x"],
+        sweep[3]["mesh_key_reduction_x"],
+        ma["mesh_key_reduction_x"],
+        ov["mesh_key_reduction_x"],
+    ]
+    colors_b = [TEAL, TEAL, BLUE, BLUE, PURPLE, AMBER]
+    xb = np.arange(len(w_labels))
+    ax2.grid(True, axis="y", which="both", alpha=0.7)
+    bars = ax2.bar(xb, red_x, width=0.58, color=colors_b, edgecolor=NAVY, lw=0.75)
+    ax2.set_yscale("log")
+    ax2.set_ylim(5, 650)
+    ax2.set_xticks(xb)
+    ax2.set_xticklabels(w_labels, fontsize=7.6, fontweight="bold")
+    ax2.set_ylabel("QKD Key Reduction vs. Determ. (x, log)", fontweight="bold")
+    ax2.set_title("(b) 5-Node Metro Mesh Workloads & Overload", fontsize=9.5, fontweight="bold", pad=8)
+
+    for bar, val in zip(bars, red_x):
+        ax2.text(bar.get_x() + bar.get_width() / 2, val * 1.13, f"{val:.1f}x",
+                 ha="center", va="bottom", fontsize=7.0, fontweight="bold", color=NAVY)
+
+    ax2.text(
+        0.98, 0.96,
+        f"All 6 workloads: 100% lossless delivery\n"
+        f"ElasticMesh uptime: 100.0% (0 starved)\n"
+        f"Multi-App Det. uptime: {ma['deterministic_key_buffer_uptime_pct']:.1f}% (E5: 4.2%)\n"
+        f"140km Overload (6.3x): {ov['e5_reservoir_backpressure_events']} chaff backpr.",
+        transform=ax2.transAxes, ha="right", va="top", fontsize=6.3, fontweight="bold", color=TEAL,
+        bbox=dict(boxstyle="round,pad=0.30", fc="#ECFDF5", ec=TEAL, lw=0.85),
+    )
+
+    fig.savefig(out_path, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+
+
 def main() -> None:
     report_path = os.path.join(PROJECT_ROOT, "twitter", "lean_verify_report.json")
     with open(report_path, "r", encoding="utf-8") as f:
@@ -512,6 +591,10 @@ def main() -> None:
     with open(v3_report_path, "w", encoding="utf-8") as f:
         json.dump({"v3_c_bench": v3_bench, "mesh_hil_bench": mesh_res}, f, indent=2)
 
+    v4_eval_path = os.path.join(PROJECT_ROOT, "twitter", "v4_paper_eval.json")
+    with open(v4_eval_path, "r", encoding="utf-8") as f:
+        v4_eval = json.load(f)
+
     fig_dir = os.path.join(PROJECT_ROOT, "paper", "figures")
     os.makedirs(fig_dir, exist_ok=True)
 
@@ -520,7 +603,8 @@ def main() -> None:
     make_fig_burst_reservoir(os.path.join(fig_dir, "fig_burst_reservoir.pdf"))
     make_fig_throughput_ct(lean_report, os.path.join(fig_dir, "fig_throughput_ct.pdf"))
     make_fig_mesh_hil_v3(v3_bench, mesh_res, os.path.join(fig_dir, "fig_mesh_hil_v3.pdf"))
-    print("Generated all 5 publication-grade vector PDF figures in paper/figures/!")
+    make_fig_v4_eval(v4_eval, os.path.join(fig_dir, "fig_v4_eval.pdf"))
+    print("Generated all 6 publication-grade vector PDF figures in paper/figures/!")
 
 
 if __name__ == "__main__":

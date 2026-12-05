@@ -1,3 +1,4 @@
+export PATH := $(HOME)/.elan/bin:$(PATH)
 UNAME_S := $(shell uname -s)
 ifeq ($(UNAME_S),Darwin)
   SHLIB := c_engine/libelastic_qkd.dylib
@@ -12,9 +13,9 @@ endif
 CC ?= clang
 CFLAGS := -O3 -mcpu=native -Wall -Wextra -std=c11
 
-.PHONY: all verify codegen c-engine c-engine-v3 bench bench-v3 bench-mesh test checks paper arxiv clean
+.PHONY: all verify codegen c-engine c-engine-v3 arm64-audit bench bench-v3 bench-baselines bench-mesh test checks paper arxiv clean
 
-all: verify c-engine c-engine-v3 test
+all: verify c-engine c-engine-v3 arm64-audit test
 
 verify:
 	cd lean && lake build && lake env leanchecker VerifiedQKD && lake exe qkd_verify && lake exe qkd_engine
@@ -29,6 +30,18 @@ c-engine:
 c-engine-v3:
 	$(CC) $(CFLAGS) -Werror $(SHFLAGS) -fPIC c_engine/verified_qkd_v3.c -o $(SHLIB_V3)
 	$(CC) $(CFLAGS) -Werror c_engine/verified_qkd_v3.c c_engine/bench_v3.c -lm -o c_engine/bench_v3
+
+arm64-audit: c-engine-v3
+ifeq ($(UNAME_S),Darwin)
+	otool -tv $(SHLIB_V3) | (cd lean && lake exe qkd_arm64_audit)
+else
+	@echo "arm64-audit uses macOS otool -tv (skipping on $(UNAME_S))"
+endif
+
+OPENSSL_PREFIX ?= /opt/homebrew/opt/openssl@3
+bench-baselines:
+	$(CC) $(CFLAGS) -Werror -I$(OPENSSL_PREFIX)/include -L$(OPENSSL_PREFIX)/lib c_engine/verified_qkd_v3.c c_engine/elastic_qkd.c c_engine/bench_baselines.c -lcrypto -lm -o c_engine/bench_baselines
+	./c_engine/bench_baselines
 
 bench: c-engine
 	./c_engine/bench_qkd
@@ -51,7 +64,7 @@ paper:
 	$(MAKE) arxiv
 
 arxiv:
-	cd paper && tar -czf arxiv_submission.tar.gz elastic_opaque_qkd.tex elastic_opaque_qkd.bbl references.bib figures/*.pdf
+	cd paper && tar -czf arxiv_submission.tar.gz elastic_opaque_qkd.tex elastic_opaque_qkd.bbl references.bib figures/fig_architecture.pdf figures/fig_fiber_survival.pdf figures/fig_burst_reservoir.pdf figures/fig_mesh_hil_v3.pdf figures/fig_v4_eval.pdf
 
 clean:
 	rm -f c_engine/bench_qkd c_engine/bench_v3 c_engine/bench_baselines c_engine/*.dylib c_engine/*.so c_engine/*.o

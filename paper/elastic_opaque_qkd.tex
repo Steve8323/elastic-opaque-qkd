@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 
-\usepackage[margin=0.90in]{geometry}
+\usepackage[margin=0.88in]{geometry}
 \usepackage{amsmath,amssymb,amsthm}
 \usepackage{booktabs}
 \usepackage{graphicx}
@@ -9,6 +9,7 @@
 \usepackage{microtype}
 \usepackage{enumitem}
 \usepackage{tabularx}
+\usepackage{array}
 \usepackage{caption}
 
 \hypersetup{
@@ -40,7 +41,7 @@
 \title{\textbf{Traffic-Hiding Quantum Key Distribution Beyond Shannon's Deterministic Key Barrier}}
 
 \author{Steven Hou\\[0.3em]
-\small\textit{Independent Research} $\cdot$ \texttt{steven.hou2020@gmail.com}\thanks{Complete artifact repository (pure Lean~4.36.0 proofs, constant-time C11 engine, ETSI~GS~QKD~014 servers, and reproducible scripts): \url{https://github.com/Steve8323/elastic-opaque-qkd}.}}
+\small\textit{Independent Research} $\cdot$ \texttt{steven.hou2020@gmail.com}\thanks{Complete artifact repository (zero-Mathlib Lean~4.36.0 proofs, verified C11 codegen, ARM64 binary verifier, mTLS ETSI~GS~QKD~014/004 servers, and reproducible benchmarks): \url{https://github.com/Steve8323/elastic-opaque-qkd}.}}
 
 \date{December 2026}
 
@@ -48,403 +49,450 @@
 \maketitle
 
 \begin{abstract}
-Information-theoretically secure communication over Quantum Key Distribution (QKD) requires hiding not only message contents with a one-time pad (OTP), but also message lengths, traffic types, and link activity through constant-width padding and cover traffic (chaff). Under deterministic encryption, Shannon's perfect-secrecy bound forces every $B$-bit wire slot, including idle chaff, to consume at least $B+1$ bits of fiber-distributed shared QKD key. Because physical QKD key rates decay exponentially with fiber attenuation ($R_{\text{QKD}}(\eta)\propto\eta$), constant-rate traffic hiding starves standard telecom fiber links beyond $20.0$~km and collapses long-haul bottleneck edges in multi-hop metro QKD meshes.
+Information-theoretically secure communication over Quantum Key Distribution (QKD) requires hiding not only message contents with a one-time pad (OTP), but also message lengths, traffic types, and link activity through constant-width padding and cover traffic (chaff). Under deterministic encryption, Shannon's secrecy bound forces every $B$-bit wire slot, including idle chaff, to consume at least $B+1$ bits of fiber-distributed shared QKD key. Because optical QKD key rates decay exponentially with fiber attenuation ($R_{\text{QKD}}(\eta)\propto\eta$), constant-rate traffic hiding starves standard telecom fiber links beyond $20.0$~km and collapses long-haul bottleneck edges in multi-hop metro QKD meshes.
 
-I exploit an asymmetry built into QKD transceivers: shared fiber-distributed key bits are scarce, whereas local quantum random number generator (QRNG) bits inside the transmitter are plentiful and never traverse the fiber. I present ElasticOpaque-QKD~v2 and its multi-hop extension ElasticMesh-QKD, constant-width authenticated framing protocols that encrypt a $1$-bit active flag (\code{0 = CHAFF}, \code{1 = REAL}) and variable-length payload with shared QKD key while filling the remaining slot bytes with un-XORed local QRNG randomness under a constant-size Wegman--Carter polynomial MAC over $\F_{\Mbig}$. Idle chaff encryption drops from $B+1$ shared key bits to $1$~bit, with exact $0.0$-bit wire leakage ($\Delta=0$).
+I exploit an asymmetry native to QKD transceivers: shared fiber-distributed key bits are scarce, whereas local quantum random number generator (QRNG) entropy inside the transmitter is plentiful and never crosses the fiber. I present ElasticOpaque-QKD (single-link) and ElasticMesh-QKD (multi-hop trusted-node), authenticated constant-width framing protocols that encrypt a $1$-bit active flag and variable-length payload with shared QKD key while filling all unused slot bytes directly with local QRNG randomness under a certified $\F_{\Mbig}$ Wegman--Carter polynomial MAC. Idle chaff encryption drops from $B+1$ shared QKD bits to $1$~bit with exact $0.0$-bit wire leakage ($\Delta=0$).
 
-I prove a tight \emph{Elastic Kraft--Shannon Converse} ($2^{-L_{\text{chaff}}} + \sum_{\ell=0}^B 2^{-(L(\ell)-\ell)} \le 1$) for arbitrary online randomized ciphers, introduce $64$~KB superframe amortization ($4{,}097\times$ vs.\ $64$~KB CompactOpaque and $4{,}112\times$ vs.\ $16\times 4$~KB single slots at forgery $<2^{-114}$, extending telecom fiber range by $+50.0$ to $+180.7$~km and enabling super-link-rate bursting at $65$~km), and generalize the construction to multi-hop trusted-node QKD meshes with global multi-link wire and MAC-tag indistinguishability, cut-capacity lower bounds, and per-hop cross-edge/replay resistance. To narrow the specification-to-implementation gap, I build a constant-time SSA IR and deterministic C11 code generator (\code{qkd\_codegen}) inside zero-Mathlib Lean~4.36.0 with machine-checked leakage-trace non-interference and bit-exact machine-word refinement for $12$ straight-line $\F_{\Mbig}$, $\F_{\Msmall}$, mesh-header, and elastic-body kernels. The full formalization spans $26$ Lean~4.36.0 files ($14{,}455$~LOC, $589$~theorems, $174$ kernel-audited, $0$~\code{sorry}, \code{leanchecker} passed). The Lean-emitted C11 library reaches $68.15$~Gbps for the certified M127 Mesh-AAD Poly-MAC ($16.12$~Gbps peak mesh-hop round-trip; hand-written v2 single-link reaches $68.86$ / $17.74$~Gbps) on one Apple Silicon core with $0$ secret-dependent ARM64 branches and passes dual 152,000-frame/class Dudect Welch's $t$-tests ($|t|=0.49$ real vs.\ chaff; $|t|=0.59$ valid vs.\ tampered MAC). Running live over $10$ mutual-TLS ETSI~GS~QKD~014/004 KMEs and $5$ TCP links driven by Lim et al.\ (2014) finite-size decoy-state BB84 rates ($20$--$140$~km), ElasticMesh-QKD cuts total mesh key burn by $85.78\times$ ($200\times$ on the $140$~km bottleneck) with $0$ vs.\ $61$ starvation epochs.
+I prove a tight \emph{Elastic Kraft--Shannon Converse}, a stateful adaptive-cursor multi-block bound ($\TV \le 2 R \varepsilon_{\text{PA}}$, scaling in privacy-amplification blocks $R$ rather than epochs $T$), a \emph{Dual-Fallback PQ-Hybrid} theorem ($0$ extra QKD bits), and multi-hop network-cut survival separations ($+180.7$~km single-link fiber with $64$~KB superframes; $85.78\times$ total and $200\times$ bottleneck savings on a live $20$--$140$~km metro mesh). The entire stack, including a constant-time machine-word IR, mechanized \code{MiniC} compiler soundness, deterministic C11 codegen (\code{qkd\_codegen}), and a verified ARM64 disassembly checker (\code{qkd\_arm64\_audit}), is machine-checked in $30$ zero-Mathlib Lean~4.36.0 files ($17{,}303$~LOC, $654$~theorems, $204$~audited, $0$~\code{sorry}, \code{leanchecker} passed). On Apple M4, the Lean-emitted C11 library reaches $68.68$~Gbps on certified M127 MAC (beating OpenSSL~3 Poly1305 and matching hardware AES-256-GMAC), passes dual Dudect audits ($|t|=0.49, 0.59$), and sustains $100\%$ lossless delivery ($100\%$ vs.\ $69.5\%$ key-buffer uptime) on live multi-application mTLS ETSI-014/004 mesh traces.
 \end{abstract}
 
-\section{Introduction}
+\section{Introduction}\label{sec:intro}
 
-Quantum Key Distribution (QKD)~\cite{bennett1984quantum,gottesman2004security,lo2005decoy,renner2005security} allows two parties, Alice and Bob, to distill information-theoretically secure shared keys across an untrusted quantum channel. Combining QKD keys with a one-time pad (OTP)~\cite{shannon1949communication} and Wegman--Carter universal-hash authentication~\cite{wegman1981new} provides confidentiality and integrity against computationally unbounded adversaries.
+Quantum Key Distribution (QKD)~\cite{bennett1984quantum,gottesman2004security,lo2005decoy,renner2005security} lets two parties, Alice and Bob, distill information-theoretically secure shared keys across an untrusted quantum channel. Pairing QKD keys with a one-time pad (OTP)~\cite{shannon1949communication} and Wegman--Carter universal-hash authentication~\cite{wegman1981new} yields everlasting confidentiality and integrity against computationally unbounded adversaries.
 
-Standard QKD with OTP, however, does not prevent traffic analysis. Plain OTP preserves exact message length and transmission timing, so an eavesdropper observing wire frames immediately separates a $2$-byte command (\code{"NO"}), a $24$-byte image header, a $4$~KB video chunk, and link idleness. The standard countermeasure is to pad every slot to a fixed capacity $B$ and send constant-rate cover traffic (chaff). In QKD deployments, this creates a severe physical bottleneck: under deterministic encryption, hiding both payload length and link activity forces Alice and Bob to spend at least $B+1$ bits of shared QKD key on every slot, even when the link is idle. Over standard telecom optical fiber ($0.2$~dB/km), QKD secret key rates drop exponentially with distance ($R_{\text{QKD}}(\eta)\propto \eta = 10^{-0.02 d}$). Consuming $32{,}896$~bits per $4$~KB slot at $500$~slots/s ($16.45$~Mbps) limits a $100$~MHz single-photon QKD link to $20.0$~km, starving metro and regional links whenever traffic-analysis protection is turned on.
+Plain QKD with OTP, however, leaks exact message lengths and transmission timing: an observer immediately distinguishes a $2$-byte command, a $160$-byte VoIP frame, a $4$~KB video chunk, and link idleness. The standard countermeasure pads every wire slot to a fixed width $B$ and emits constant-rate cover traffic (chaff). In QKD deployments, this hits a physical wall. Under deterministic encryption, hiding both payload length and link activity forces Alice and Bob to consume at least $B+1$ bits of shared QKD key on every slot, even when idle. Because telecom fiber attenuation ($0.2$~dB/km) causes QKD rates to decay exponentially ($R_{\text{QKD}}(\eta)\propto\eta = 10^{-0.02 d}$), burning $32{,}896$~bits per $4$~KB slot at $500$~slots/s ($16.45$~Mbps) limits a $100$~MHz single-photon link to $20.0$~km and starves long-haul spans in multi-hop metro QKD meshes.
 
-\paragraph{Key observation.}
-Shannon's $(B+1)$-bit lower bound applies only to deterministic encryption driven by a single shared key. Real QKD transmitters already include fast local quantum random number generators (QRNGs) that produce gigabits per second of private entropy without touching the optical fiber. In ElasticOpaque-QKD~v2, every wire slot still has constant public width $(3+B)$ bytes plus a $127$-bit authentication tag, but Alice splits the randomness source:
+\paragraph{Why not simply pad with AES-CTR or ChaCha20?}
+A natural systems reaction is to encrypt cover traffic or padding with a computational stream cipher (e.g., AES-256-CTR or ChaCha20) derived from a short QKD seed. Doing so, however, forfeits the primary reason organizations deploy optical QKD: \emph{everlasting information-theoretic traffic-analysis resistance}. If a future algorithmic break or quantum attack recovers the stream-cipher keystream from recorded ciphertexts, an adversary retroactively distinguishes real slots from chaff and recovers exact message lengths and communication patterns across years of archived traffic. Conversely, deploying pure QKD without computational defense-in-depth worries practitioners facing optical side-channels or Trojan-horse hardware attacks.
+
+\paragraph{Core idea: local QRNG elasticity with optional zero-key PQ-hybrid fallback.}
+Every QKD transmitter already contains a fast local quantum random number generator (QRNG) generating gigabits per second of private entropy without traversing the optical fiber. Because Bob discards padding and idle chaff rather than recovering their contents, Alice never needs shared fiber-distributed QKD key to mask unused bytes. In my unified ElasticOpaque-QKD (single-link) and ElasticMesh-QKD (multi-hop) framing protocol:
 \begin{itemize}[leftmargin=1.5em,itemsep=2pt]
-  \item \emph{Idle chaff slot.} Alice encrypts a $1$-bit flag \code{0} with $1$~bit of shared QKD key, fills the remaining $23$ header bits and all $B$ body bytes directly with local QRNG randomness, and authenticates \code{(epoch, seq, wire)} with a $127$-bit Mersenne-127 Poly-MAC. Bob verifies the tag, decrypts $1$~bit, sees \code{0}, and discards the local QRNG bytes without advancing his shared payload key pointer.
-  \item \emph{Active real slot ($|m|=\ell \le B$).} Alice OTP-encrypts the $24$-bit header (\code{1 || len}) and $\ell$-byte payload with $24 + 8\ell$ bits of shared QKD key, fills the trailing $(B-\ell)$ bytes with local QRNG randomness, and computes the same $127$-bit M127 AAD MAC.
+  \item \emph{Idle chaff slot:} Alice encrypts a $1$-bit active flag \code{0} with $1$~bit of shared QKD key, fills all remaining header bits and all $B$ body bytes directly with local QRNG randomness, and authenticates the public AAD and wire bytes with a certified $127$-bit $\F_{\Mbig}$ Poly-MAC ($128$ shared QKD bits total). Bob verifies the tag, decrypts $1$~bit, sees \code{0}, and advances his shared encryption cursor by $1$~bit.
+  \item \emph{Active real slot ($|m|=\ell \le B$):} Alice OTP-encrypts the header (\code{1 || meta || len}) and $\ell$-byte payload with shared QKD key, fills the trailing $(B-\ell)$ bytes with local QRNG randomness, and authenticates the full wire frame with the same $127$-bit M127 MAC.
+  \item \emph{Optional Dual-Fallback PQ-Hybrid overlay:} XORing a free shared PQC/ChaCha20 keystream $S_{\text{PQC}}$ across the entire elastic wire frame burns \emph{zero} extra QKD bits ($1$-bit chaff preserved) while guaranteeing everlasting IT secrecy ($\Delta \le 2\varepsilon_{\text{PA}}$) even if PQC breaks \emph{and} computational secrecy ($\Delta \le 2\varepsilon_{\text{PQC}}$) even if QKD+QRNG hardware is compromised.
 \end{itemize}
-Because every bit on the wire is statistically uniform and independent (whether masked with shared QKD key or drawn directly from the local QRNG) and the entire wire frame is covered by the MAC, an eavesdropper sees the same uniform distribution $2^{-(24+8B)}$ for chaff, short messages, and full payloads ($\Delta = 0$ for ideal keys; $\le 2\varepsilon_{\text{PA}}$ with privacy-amplified keys).
+
+\begin{table}[t]
+\centering
+\caption{Comparison with prior QKD protocols, metadata-hiding networks, and verified cryptographic systems.}
+\label{tab:related}
+\scriptsize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabularx}{\textwidth}{@{}p{2.55cm} c c c c >{\raggedright\arraybackslash}p{2.55cm} >{\raggedright\arraybackslash}X@{}}
+\toprule
+System / Work & IT Secrecy & Traffic Hiding & Idle QKD Cost & Multi-Hop & Verification & Performance / CT \\
+\midrule
+Plain QKD+OTP~\cite{bennett1984quantum,shannon1949communication} & Yes & No & $0$ (leaks idle) & Trusted & Manual / none & Line-rate XOR \\
+CompactOpaque (det.) & Yes & Yes ($\Delta{=}0$) & $B{+}1{+}t$ & Trusted & Lean~4 (this work) & Starves $>20$~km \\
+Vuvuzela~\cite{vandenhooff2015vuvuzela} & Comp.\ (DP) & Yes ($\varepsilon,\delta$) & N/A (PK) & Untrusted & Paper proof & 68k msg/s, 37~s \\
+FVQKD~\cite{deng2026fvqkd} & Quantum IT & No & N/A & Single & Rocq (CoqQ) & Spec only \\
+Fiat-Crypto~\cite{erbsen2019simple} & Comp.\ (ECC) & N/A & N/A & N/A & Coq $\to$ C & BoringSSL \\
+HACL*~\cite{zinzindohoue2017hacl} & Comp.\ (AEAD) & No & N/A & N/A & F*/Low* $\to$ C & Verified C \\
+\textbf{This Work} & \textbf{IT+PQ-Hyb.} & \textbf{Yes ($\Delta{=}0$)} & \textbf{$1{+}127$~b} & \textbf{Trusted} & \textbf{Lean~4, \code{MiniC}, ARM64} & \textbf{68.7~Gbps, 0 br, Dudect} \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 \paragraph{Contributions.}
+Table~\ref{tab:related} positions this work relative to prior systems. I make five unified contributions:
 \begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
-  \item \emph{Elastic Kraft--Shannon Converse and superframe amortization (Section~\ref{sec:theory}).} I prove Kraft's inequality over $\Q$ without Mathlib and derive the tight randomized lower bound $2^{-L_{\text{chaff}}} + \sum_{\ell=0}^B 2^{-(L(\ell)-\ell)} \le 1$ directly for arbitrary online randomized ciphers, showing that ElasticOpaque achieves the Pareto frontier. Aggregating $16$ slots into fixed-cadence $64$~KB superframes over $\F_{\Mbig}$ lowers idle QKD key consumption by $4{,}097\times$ compared to $64$~KB CompactOpaque ($128$ vs.\ $524{,}416$~bits) and by $4{,}112\times$ compared to $16\times 4$~KB CompactOpaque ($128$ vs.\ $526{,}336$~bits), while raising MAC security by $+63$~bits to $<2^{-114}$.
-  \item \emph{Fiber-survival and super-link-rate bursting separations (Section~\ref{sec:fiber}).} I prove two physical-layer separations: ElasticOpaque adds $+50.0$ to $+180.7$~km of zero-leakage telecom fiber ($20.0\to 200.7$~km), and lets a $65$~km link ($R_{\text{QKD}}=2.07$~Mbps) accumulate key during idle periods to sustain $100\%$-peak $16.46$~Mbps full-wire bursts above the physical QKD rate.
-  \item \emph{Active-adversary and control-channel hardening (Section~\ref{sec:resilience}).} Variable key consumption raises several deployment risks that I address formally: explicit \code{(epoch, seq)} AAD prevents replay, reordering, and cross-epoch splicing ($<2^{-118}$ on $4$~KB); exact cached-ciphertext retransmission handles drops with zero extra leakage or key burn; decoupled \code{(epoch, seq)} MAC pads avoid steady-state epoch-transition leakage while blackout-only fixed-stride epochs prevent key reuse; and product-distribution TV invariance proves that continuous constant-rate QKD minting leaks no duty-cycle metadata on the QKD control channel.
-  \item \emph{Zero-Mathlib Lean~4 development and first-principles primality of $\Mbig$ (Section~\ref{sec:lean}).} My $14{,}455$-LOC Lean~4.36.0 codebase ($25$ submodules plus the root file, $589$~theorems, $174$ kernel-audited, $0$~\code{sorry}, \code{leanchecker} passed) includes an elementary proof of Lucas's primality theorem certifying both $\Msmall$ and the 39-digit prime $\Mbig$, separate-source shared+QRNG indistinguishability directly on the protocol function, and the classical end-to-end pipeline (\code{composable\_elastic\_v2\_security}).
-  \item \emph{Constant-time 68.9~Gbps C11 engine and ETSI GS QKD 014 integration (Section~\ref{sec:systems}).} Backed by Lean~4 proofs of zero-division branchless M61/M127 FMA (for all $w < M_q$) and $4$-way/$8$-way ILP Horner equivalence, my pure-C11 v2 engine runs at $68.86$~Gbps for M127 AAD MAC ($17.74$~Gbps peak full CT round-trip) on a single Apple Silicon core with $0$ secret-dependent ARM64 conditional branches, passes a 152,000-frame/class Dudect audit ($|t|=1.97 < 4.5$), and runs over live ETSI~GS~QKD~014 v1.1.1 REST KME servers.
-  \item \emph{Verified constant-time Lean~4 $\to$ C11 code generation (Section~\ref{sec:codegen}).} Inspired by Fiat-Crypto~\cite{erbsen2019simple}, I formalize a typed machine-word constant-time IR (\code{CodegenIR.lean}, \code{VerifiedCodegen.lean}) with leakage-trace non-interference (\code{ct\_noninterference}), prove bit-exact overflow-free refinement for $12$ straight-line $\F_{\Mbig}$, $\F_{\Msmall}$, mesh-header, and elastic-body kernels, and deterministically emit \code{verified\_generated\_m127.h} via \code{lake exe qkd\_codegen}. The Lean-emitted v3 library compiles with $0$ branches and $0$ divisions in all $8$ exported kernels, reaches $68.15$~Gbps M127 Mesh-AAD MAC ($16.12$~Gbps round-trip), passes ASan+UBSan, and passes dual 152,000-frame/class Dudect audits ($|t|=0.49$ real vs.\ chaff; $|t|=0.59$ valid vs.\ invalid tag).
-  \item \emph{Multi-hop trusted-node QKD meshes and mTLS HIL testbed (Section~\ref{sec:mesh}).} I generalize elastic traffic hiding to directed multi-hop trusted-node QKD meshes (\code{MeshOpaque.lean}), proving global multi-link and MAC-tag indistinguishability, cut-capacity lower bounds, cross-edge swap/replay resistance, and cross-module refinement to the verified CT IR. Paired with a production mutual-TLS ETSI~GS~QKD~014/004~\cite{etsi2019qkd014,etsi2020qkd004} hardware-in-the-loop (HIL) connector and a Lim et al.~\cite{lim2014concise} finite-size decoy-state BB84 emulator, a live $5$-node metro mesh ($20$--$140$~km) cuts total QKD key burn by $85.78\times$ ($200\times$ on the $140$~km bottleneck) and eliminates all $61$ deterministic starvation epochs.
+  \item \emph{Tight randomized converse, stateful adaptive-cursor security, and PQ-hybrid dual fallback (Section~\ref{sec:theory}).} I prove the \emph{Elastic Kraft--Shannon Converse} over $\Q$ without Mathlib, show $64$~KB superframe amortization cuts idle QKD burn by $4{,}097\times$ vs.\ $64$~KB CompactOpaque ($4{,}112\times$ vs.\ $16\times 4$~KB single slots) at forgery $<2^{-114}$, prove \emph{stateful adaptive-cursor multi-block indistinguishability} ($\TV \le 2 R \varepsilon_{\text{PA}}$, tightening the per-epoch bound by $>60{,}000\times$ when $1$ PA block spans $65{,}536$ idle slots), and prove the \emph{Dual-Fallback PQ-Hybrid} theorem at $0$ extra QKD bits.
+  \item \emph{Physical fiber-range, super-rate bursting, and active resilience (Sections~\ref{sec:fiber}--\ref{sec:resilience}).} ElasticOpaque adds $+50.0$ to $+180.7$~km of zero-leakage telecom fiber ($20.0\to 200.7$~km) and enables $16.46$~Mbps full-wire bursts over a $65$~km ($2.07$~Mbps) link, hardened by explicit $\F_{\Mbig}$ AAD anti-replay, zero-leak cached retransmission, decoupled MAC pads, blackout-only disjoint resync, and constant-rate QKD control-channel isolation.
+  \item \emph{Zero-Mathlib Lean~4 verification down to \code{MiniC} and ARM64 machine code (Section~\ref{sec:codegen}).} Across $30$ dependency-free Lean~4.36.0 files ($17{,}303$~LOC, $654$~theorems, $204$~kernel-audited, $0$~\code{sorry}, \code{leanchecker} passed), I certify both $\Msmall$ and 39-digit $\Mbig$ via Lucas primality, build a Fiat-Crypto-style constant-time IR (\code{ct\_noninterference}), prove \code{MiniC} compiler soundness (\code{compileToMiniC\_preserves\_\{semantics,ct\}}), emit $12$ verified straight-line C11 kernels (\code{qkd\_codegen}), and run a Lean-verified ARM64 disassembly checker (\code{qkd\_arm64\_audit}) directly on \code{otool -tv}.
+  \item \emph{External OpenSSL~3 baselines and dual Dudect evaluation (Section~\ref{sec:codegen}).} On a single Apple M4 core, the Lean-emitted IT $\F_{\Mbig}$ MAC reaches $68.68$~Gbps ($16$~KB) and $66.23$~Gbps ($4$~KB), beating OpenSSL~3 Poly1305 ($62.34 / 60.40$~Gbps) at every frame size and matching/beating hardware ARMv8 AES-256-GMAC ($68.15 / 64.24$~Gbps); full Mesh AEAD runs $1.83\times$ faster than OpenSSL ChaCha20-Poly1305 ($29.31$ vs.\ $15.99$~Gbps at $4$~KB); PQ-Hybrid reaches $12.59$~Gbps ($+0$ QKD bits); and dual 152k-frame/class Dudect tests pass ($|t|=0.49$ real/chaff; $|t|=0.59$ valid/bad MAC).
+  \item \emph{Multi-hop trusted-node QKD meshes and live mTLS ETSI-014/004 evaluation (Section~\ref{sec:mesh}).} I prove global multi-link + MAC-tag indistinguishability, cut-capacity bounds, and cross-edge/replay resistance for ElasticMesh-QKD (\code{MeshOpaque.lean}), and evaluate a live $5$-node ($20$--$140$~km) mTLS ETSI~GS~QKD~014/004~\cite{etsi2019qkd014,etsi2020qkd004} TCP mesh driven by Lim et al.~\cite{lim2014concise} finite-size decoy-state BB84 rates across bursty multi-application traces (VoIP, SCADA, TLS~1.3 RPC, DASH video), $5\%$--$50\%$ duty sweeps, $6.3\times$ bottleneck overload, and $1$--$8$ hop chains ($58/58$ \code{pytest} tests passing).
 \end{enumerate}
 
-\section{System Architecture and Threat Model}\label{sec:threat}
+\section{Unified Architecture, Threat Model, and Verification TCB}\label{sec:threat}
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=\textwidth]{figures/fig_architecture.pdf}
-  \caption{Architecture of ElasticOpaque-QKD~v2. A decoupled constant-rate QKD link feeds a bounded local ring-buffer reservoir (overflow silently zeroized locally), sliced into decoupled fixed-stride \code{(epoch, seq)} MAC pads and a bit-granular encryption key cursor via ETSI~GS~QKD~014. Each wire slot emits constant width $(3+B)$~bytes plus a certified $127$-bit $\F_{\Mbig}$ AAD Poly-MAC tag over \code{(epoch, seq, wire)}.}
+  \caption{Unified architecture of ElasticOpaque-QKD (single-link) and ElasticMesh-QKD (multi-hop trusted-node). A constant-rate QKD link feeds a bounded ring reservoir sliced by a stateful \code{BitKeyCursor} ($R$ PA blocks, adaptive $\TV \le 2R\varepsilon_{\text{PA}}$) over mutual-TLS ETSI~GS~QKD~014/004 KMEs. Verified Lean~4 codegen (\code{CodegenIR} + \code{MiniCSound} $\to$ \code{qkd\_codegen}, audited by \code{qkd\_arm64\_audit}) emits constant-width framing and $\F_{\Mbig}$ AAD MAC kernels with optional zero-QKD-cost PQ-hybrid XOR overlay.}
   \label{fig:arch}
 \end{figure}
 
-Figure~\ref{fig:arch} shows the system boundary. Alice and Bob share a QKD optical link running BB84 with unique single photons (or decoy-state WCP), Cascade error reconciliation, and Toeplitz privacy amplification, alongside an untrusted classical channel carrying authenticated application frames.
+Figure~\ref{fig:arch} illustrates the unified system boundary across single-link and multi-hop deployments.
 
 \paragraph{Adversary model.}
-I consider a computationally unbounded adversary Eve with four capabilities:
+I consider a computationally unbounded external adversary Eve with four capabilities:
 \begin{enumerate}[leftmargin=1.5em,itemsep=1pt]
-  \item \emph{Active network MITM (Dolev--Yao):} Eve sees all classical wire traffic (sizes, bit patterns, inter-arrival timing) and can drop, delay, replay, reorder, splice across epochs, or modify any frame or tag.
-  \item \emph{QKD control-channel observer:} Eve observes the QKD optical link cadence and all public post-processing transcripts (sifting indices, Cascade parity exchanges, privacy amplification seeds).
-  \item \emph{Known-category / known-plaintext prior:} Eve knows the exact application message distribution (such as MP4 headers, PNG headers, 2-byte commands, or silence) and tries to distinguish any two candidate inputs $x_1, x_2 \in \{\text{chaff}\}\cup\{0,1\}^{\le B}$.
-  \item \emph{Local execution-timing observer:} Eve measures fine-grained execution time of Alice's encryptor and Bob's decryptor to distinguish real payloads of varying length from $1$-bit-key chaff frames.
+  \item \emph{Global active network MITM (Dolev--Yao):} Eve simultaneously observes every classical wire frame and authentication tag across all directed links in the network (sizes, bit patterns, timing) and may drop, delay, replay, reorder, splice across epochs, or swap cells across links and hops.
+  \item \emph{QKD control-channel observer:} Eve observes the QKD optical link cadence and all public classical post-processing transcripts (sifting indices, Cascade parity exchanges, privacy amplification seeds).
+  \item \emph{Adaptive known-prior distinguisher:} Knowing the application distribution, Eve adaptively chooses each slot's plaintext or chaff input after seeing all prior wire frames to distinguish any two traffic histories.
+  \item \emph{Local execution-timing observer:} Eve measures fine-grained execution time of encrypt/decrypt routines to distinguish real payloads from $1$-bit-key chaff or valid from tampered MAC tags.
 \end{enumerate}
 
-\paragraph{Assumptions and verification scope.}
-I state the trust boundaries explicitly:
-\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
-  \item \emph{Local QRNG independence.} Alice has a private local source of uniform randomness independent of the shared QKD key and never exposed to Eve. Every QKD transceiver already requires a local QRNG for BB84 basis and bit choices.
-  \item \emph{Continuous constant-rate QKD minting.} The QKD link runs continuously at a fixed physical clock rate into a bounded local ring buffer of capacity $C_{\max}$, locally zeroizing overflow without sending back-pressure signals over any channel.
-  \item \emph{Scope of formal verification and explicit TCB.} My Lean~4 proofs cover exact algebraic Born-rule, no-cloning, and PNS foundations together with the classical composable post-processing, framing, primality, active-adversary, multi-hop trusted-node mesh, and constant-time machine-word IR layers. Full coherent-attack quantum BB84 security (smooth quantum min-entropy and the quantum entropic uncertainty relation) is complementary and addressed by dedicated quantum-channel formalizations such as FVQKD~\cite{deng2026fvqkd} in Rocq. In v3 (Section~\ref{sec:codegen}), the $12$ straight-line $\F_{\Mbig}$, $\F_{\Msmall}$, mesh-header, and elastic-body kernels are emitted directly from proved Lean~4 IR ASTs into \code{verified\_generated\_m127.h}; the remaining trusted computing base (TCB) consists explicitly of the Lean~4 kernel (\code{leanchecker}), the unverified \code{CEmitter.lean} pretty-printer (checked by static type/scope/CT guards and differential tests), the C compiler (\code{clang -O3}, audited via \code{otool -tv}, ASan+UBSan, and dual Dudect), the hand-written outer loops in \code{verified\_qkd\_v3.c}, CPU constant-time \code{mul64x64} and shift execution, and Python/OpenSSL orchestration. For multi-hop meshes (Section~\ref{sec:mesh}), intermediate relays follow the standard ETSI trusted-node QKD model (observing hop plaintext and target node ID); untrusted-relay confidentiality requires stacking end-to-end OTP or onion encryption inside payloads.
-\end{itemize}
+\paragraph{Explicit trust boundaries and verification TCB.}
+Table~\ref{tab:tcb} enumerates every verified layer and its exact residual trusted computing base (TCB). Three architectural assumptions are stated upfront: (i)~Alice's local QRNG is independent of shared QKD keys (every QKD transceiver already requires a local QRNG for BB84 state preparation); (ii)~QKD mints continuously at fixed clock cadence into a bounded local ring buffer that locally zeroizes overflow without sending fiber back-pressure; and (iii)~in multi-hop ElasticMesh-QKD, intermediate relays follow the standard ETSI trusted-node architecture (Tokyo QKD, Beijing--Shanghai, EuroQCI), decrypting each hop cell to inspect routing metadata and re-encrypting onto the next hop. Untrusted-relay confidentiality requires stacking end-to-end OTP or onion encryption inside payloads.
 
-\section{Information-Theoretic Optimality and ElasticOpaque-QKD~v2}\label{sec:theory}
+\begin{table}[t]
+\centering
+\caption{Explicit Verification and Trusted Computing Base (TCB) Matrix across all layers of VerifiedQKD.}
+\label{tab:tcb}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\textwidth}{@{}p{2.3cm} >{\raggedright\arraybackslash}p{3.2cm} >{\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}X@{}}
+\toprule
+System Layer & Formal Guarantee & Verification Mechanism & Explicit Residual TCB \\
+\midrule
+Quantum foundations & Born rule, No-Cloning, PNS, GLLP & Lean~4 (\code{Quantum}, \code{LossyChannel}) & Full coherent Quantum EUR addressed by FVQKD~\cite{deng2026fvqkd} \\
+Classical QKD \& LHL & Chernoff PE, Cascade, Toeplitz LHL & Lean~4 + \code{leanchecker} & Classical i.i.d.\ PE model; hardware optics and QRNG \\
+Elastic framing \& cursor & Kraft converse, adaptive $2R\varepsilon_{\text{PA}}$, PQ-Hyb. & Lean~4 (\code{ElasticOpaque}, \code{StatefulCursor}) & Local QRNG independence; blackout DoS $\to$ tail loss \\
+Multi-hop mesh & Global link+MAC $\TV$, cuts, anti-tag & Lean~4 (\code{MeshOpaque}) & Standard ETSI trusted-node relays; pre-alloc.\ multi-hop \\
+Inner C11 kernels (12) & Bit-exact $\F_{\Mbig}$/$\F_{\Msmall}$/header, CT & \code{CodegenIR} + \code{MiniCSound} $\to$ \code{qkd\_codegen} & Lean~4 kernel; textual C11 printer (12/12 parity checked) \\
+Compiled binary \& loops & 0 br / 0 div (8 kernels), 0 secret br & \code{qkd\_arm64\_audit} + ASan/UBSan + Dudect & \code{clang -O3} semantics; outer C11 loops; CPU \code{mul64} CT \\
+Network / HIL testbed & mTLS auth, zeroize, live Lim-2014 eval & \code{pytest} (58/58) + live TCP/mTLS & Python/OpenSSL; Lim-2014 sim.\ until physical \code{--kme-url} \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
-\subsection{Deterministic Lower Bounds}
-Let $\mathcal{M}_B = \{\bot\} \cup \{0,1\}^{\le B}$ be the message space consisting of idle chaff ($\bot$) and all binary strings of length at most $B$, so $|\mathcal{M}_B| = 1 + \sum_{\ell=0}^B 2^\ell = 2^{B+1}$. In \code{OpaqueFrame.lean} and \code{CompactOpaque.lean}, I machine-check three classical lower bounds for deterministic zero-leakage framing:
-\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
-  \item \emph{Wire width (\code{length\_hiding\_frame\_lower\_bound}):} Any injective fixed-width framing of $\mathcal{M}_B$ requires at least $F \ge B+1$ wire bits, achieved tightly by the zero-waste bijection \code{OpaqueFrame}.
-  \item \emph{Deterministic shared key (\code{shannon\_key\_length\_lower\_bound}):} Any deterministic perfectly secret cipher over $\mathcal{M}_B$ requires key space $|K| \ge |\mathcal{M}_B| = 2^{B+1}$, i.e., at least $B+1$ shared key bits on every slot, including chaff.
-  \item \emph{Authentication tag (\code{mac\_impersonation\_lower\_bound}):} By Gilbert--MacWilliams--Sloane~\cite{gilbert1974codes}, any MAC with tag space $T$ permits impersonation with probability at least $1/|T|$.
-\end{itemize}
-Replacing per-frame Toeplitz MAC keys ($B+t$ bits/frame) with a single reusable key $r \in \F_p$ plus a per-frame pad $u_i \in \F_p$ (CompactOpaque-QKD) reduces constant-rate shared key usage from $2B+2t+1$ to $B+1+t$ bits/frame, reaching the deterministic limit.
+\section{Information-Theoretic Optimality, Stateful Cursors, and PQ-Hybrid}\label{sec:theory}
 
-\subsection{The Elastic Kraft--Shannon Converse}
-Once Alice can use free local randomness $R$ and variable shared-key length $L(m)$ per input (writing $L_{\text{chaff}} = L(\bot)$ and $L(\ell)$ for messages of length $\ell$), she can bypass the deterministic $(B+1)$-bit barrier, though not arbitrarily. For Bob to decode incoming variable-key frames online without cleartext length fields (which would leak $\ell$), no shared key prefix consumed by one input can be a prefix of a shared key consumed by a different input yielding the same ciphertext $c$; otherwise Bob cannot disambiguate the input from $c$ and the shared key stream alone.
+\subsection{Deterministic Lower Bounds and the Elastic Kraft--Shannon Converse}
+Let $\mathcal{M}_B = \{\bot\} \cup \{0,1\}^{\le B}$ denote idle chaff ($\bot$) and all payloads up to $B$ bits ($|\mathcal{M}_B| = 2^{B+1}$). In \code{OpaqueFrame.lean} and \code{CompactOpaque.lean}, I machine-check three tight deterministic lower bounds: any injective fixed-width framing requires $F \ge B+1$ wire bits (\code{length\_hiding\_frame\_lower\_bound}); any deterministic perfectly secret cipher over $\mathcal{M}_B$ requires $|K| \ge 2^{B+1}$, i.e., $\ge B+1$ shared key bits per slot (\code{shannon\_key\_length\_lower\_bound}); and any MAC with tag space $T$ permits impersonation with probability $\ge 1/|T|$~\cite{gilbert1974codes} (\code{mac\_impersonation\_lower\_bound}). Replacing per-frame Toeplitz MAC keys with a reusable field key $r \in \F_p$ plus per-frame pads $u_{e,s}\in\F_p$ (CompactOpaque) hits the deterministic floor of $B+1+t$ shared QKD bits/slot.
 
-I prove Kraft's inequality directly over exact rationals $\Q$ (\code{kraft\_inequality\_prefix\_free} in \code{ElasticOpaque.lean}) and establish a tight converse for any online randomized cipher, without assuming an explicit indicator code or $L(\ell) \ge \ell$ as hypotheses:
+Allowing free local QRNG randomness $R$ and variable shared-key consumption $L(x)$ bypasses the $(B+1)$-bit barrier, but online decodability without cleartext lengths imposes an exact prefix-freeness constraint. Proving Kraft's inequality directly over exact rationals $\Q$ (\code{kraft\_inequality\_prefix\_free}) yields:
 
 \begin{theorem}[Elastic Kraft--Shannon Converse, \code{online\_cipher\_elastic\_kraft\_converse}]\label{thm:kraft}
-Let $\text{enc}$ be any randomized constant-wire cipher on $\mathcal{M}_B$ consuming $L_{\text{chaff}}$ shared key bits for chaff $\bot$ and $L(\ell)$ shared key bits for messages of length $\ell \in \{0,\dots,B\}$, such that (i)~some target ciphertext $c$ is reachable from every $x \in \mathcal{M}_B$ (exact zero wire leakage), and (ii)~whenever two distinct inputs $x_1 \neq x_2 \in \mathcal{M}_B$ produce $c$ under shared key prefixes $k_1, k_2$, neither $k_1$ nor $k_2$ is a prefix of the other (online decodability from $c$ and the shared key stream). Then:
-\begin{enumerate}[leftmargin=1.5em,itemsep=1pt]
-  \item Per-length Shannon secrecy $L(\ell) \ge \ell$ holds automatically for every $\ell \in \{0,\dots,B\}$;
-  \item The shared key-consumption profile satisfies
-  \begin{equation}\label{eq:kraft}
-    2^{-L_{\text{chaff}}} + \sum_{\ell=0}^{B} 2^{-(L(\ell) - \ell)} \;\le\; 1.
-  \end{equation}
-\end{enumerate}
+Let $\text{enc}$ be any randomized constant-wire cipher on $\mathcal{M}_B$ consuming $L_{\text{chaff}}$ shared key bits on $\bot$ and $L(\ell)$ bits on messages of length $\ell \in \{0,\dots,B\}$, such that (i)~some ciphertext $c$ is reachable from every $x \in \mathcal{M}_B$ (zero wire leakage), and (ii)~for distinct $x_1 \neq x_2$ producing $c$ under shared key prefixes $k_1, k_2$, neither is a prefix of the other (online decodability). Then $L(\ell) \ge \ell$ holds automatically for every $\ell \in \{0,\dots,B\}$, and
+\begin{equation}\label{eq:kraft}
+  2^{-L_{\text{chaff}}} + \sum_{\ell=0}^{B} 2^{-(L(\ell) - \ell)} \;\le\; 1.
+\end{equation}
 \end{theorem}
 
-\begin{proof}[Proof Sketch (Machine-Checked in \code{ElasticOpaque.lean})]
-By reachability of $c$, choose for each $x \in \mathcal{M}_B$ a witnessing shared key prefix $\text{keyOf}(x) \in \{0,1\}^{L(x)}$ and local randomness $r_x$ such that $\text{enc}(x, \text{keyOf}(x), r_x) = c$. Online decodability implies that $\{\text{keyOf}(x) : x \in \mathcal{M}_B\}$ is globally prefix-free and $\text{keyOf}$ is injective. Restricting to $\{0,1\}^\ell$ maps $2^\ell$ distinct messages injectively into $\{0,1\}^{L(\ell)}$, giving $L(\ell) \ge \ell$ by pigeonhole. Applying my rational Kraft inequality to $\{\text{keyOf}(x)\}_{x\in\mathcal{M}_B}$ sums one term of weight $2^{-L_{\text{chaff}}}$ and $2^\ell$ terms of weight $2^{-L(\ell)}$ for each $\ell \in \{0,\dots,B\}$, yielding $2^{-L_{\text{chaff}}} + \sum_{\ell=0}^B 2^\ell \cdot 2^{-L(\ell)} = 2^{-L_{\text{chaff}}} + \sum_{\ell=0}^B 2^{-(L(\ell)-\ell)} \le 1$.
+\begin{proof}[Proof Sketch (\code{ElasticOpaque.lean})]
+Reachability of $c$ assigns each $x \in \mathcal{M}_B$ a witnessing shared key prefix $\text{keyOf}(x)\in\{0,1\}^{L(x)}$. Online decodability forces $\{\text{keyOf}(x)\}$ to be prefix-free and injective. Restricting to $\{0,1\}^\ell$ gives $L(\ell) \ge \ell$ by pigeonhole; applying my rational Kraft inequality sums one weight $2^{-L_{\text{chaff}}}$ plus $2^\ell$ weights $2^{-L(\ell)}$ per length $\ell$, yielding~\eqref{eq:kraft}.
 \end{proof}
 
-Equation~\eqref{eq:kraft} shows why ElasticOpaque sits on the Pareto frontier: setting $L_{\text{chaff}} = 1$ spends $2^{-1} = \tfrac{1}{2}$ of the Kraft budget on chaff, leaving $\tfrac{1}{2}$ for all $B+1$ real lengths. With a uniform length header of width $h = \lceil \log_2(B+1)\rceil$, this requires $L(\ell) \ge 1 + h + \ell$, which ElasticOpaque matches with equality.
+Setting $L_{\text{chaff}}=1$ spends $\tfrac{1}{2}$ of the Kraft budget on chaff, leaving $\tfrac{1}{2}$ for real lengths and requiring $L(\ell) \ge 1 + h + \ell$ for uniform header width $h = \lceil \log_2(B+1)\rceil$, which ElasticOpaque matches with equality.
 
-\subsection{ElasticOpaque-QKD~v2 and Superframe Amortization}
-Let $p = \Mbig$ (certified prime in Section~\ref{sec:lean}), capacity $B \le 2^{23}-1$ bytes (covering $4$~KB, $16$~KB, and $64$~KB superframes), and use a $24$-bit header ($1$-bit active flag plus $23$-bit byte length). For epoch $e$, slot sequence $s$, shared QKD header key $k_{\text{hdr}} \in \{0,1\}^{24}$, body key $k_{\text{body}} \in \{0,1\}^{8B}$, local QRNG randomness $r_{\text{loc}} \in \{0,1\}^{24+8B}$, reusable MAC key $r \in \F_p$, and decoupled per-slot MAC pad $u_{e,s} \in \F_p$:
-\begin{align*}
-  \text{wire}(\bot) &= \bigl((0 \oplus k_{\text{hdr}}[0]) \,\|\, r_{\text{loc}}[1..23]\bigr) \,\|\, r_{\text{loc}}[24..24+8B-1], \\
-  \text{wire}(m)    &= \bigl((1\,\|\,\text{len}(m)) \oplus k_{\text{hdr}}\bigr) \,\|\, \bigl(m \oplus k_{\text{body}}[0..8|m|-1]\bigr) \\
-                    &\qquad \|\, r_{\text{loc}}[24+8|m|..24+8B-1], \\
-  \text{tag}        &= \bigl(r \cdot \operatorname{polyEval}(\text{aadWords}(e, s, \text{wire}), r) + u_{e,s}\bigr) \bmod (\Mbig).
-\end{align*}
-Bob uses verify-then-decrypt: he checks $\text{tag}$ before advancing any key pointer, decrypts bit $0$ of the header, and advances his shared QKD encryption pointer by $1$~bit if \code{0} (chaff) or $24 + 8\ell$~bits if \code{1} (real).
+\subsection{Unified Constant-Time Framing and Superframe Amortization}
+Algorithm~1 (Figure~\ref{alg:framing}) specifies the unified constant-time framing routine over certified 39-digit prime $p = \Mbig$ (using a $24$-bit header for single-link capacity $B \le 2^{23}-1$ bytes, or a $32$-bit header \code{isReal[0] || nextHopId[1..7] || ttl[8..11] || msgLen[12..31]} for multi-hop capacity $B \le 2^{20}-1$ bytes).
 
-\begin{theorem}[Separate-Source Wire Indistinguishability, \code{elastic\_encrypt\_shared\_local\_exact\_indist} and \code{elastic\_encrypt\_shared\_local\_imperfect\_indist}]\label{thm:indist}
-Let \code{elasticEncryptFlat} take a shared QKD key distribution $K_{\text{shared}}$ and an independent uniform local QRNG distribution $U_{\text{loc}}$ on $\{0,1\}^{1+h+B}$, selecting shared bits on the active prefix and local QRNG bits on the padding tail via \code{blendMask}. Then:
+\begin{figure}[t]
+\centering
+\fbox{\begin{minipage}{0.96\textwidth}
+\small
+\textbf{Algorithm 1: Unified Constant-Time Elastic Hop Encrypt \& Verify-Then-Decrypt} (Single-Link $H{=}3$~B / Mesh $H{=}4$~B)
+\vspace{2pt}\hrule\vspace{3pt}
+\textbf{Encrypt}(\code{msg}, $\ell$, \code{is\_real}, \code{meta}, $B$, $k_{\text{hdr}}$, $k_{\text{body}}$, $r_{\text{loc}}$, \code{AAD}, $r$, $u_{e,s}$, optional $s_{\text{pqc}}$):
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=1pt]
+  \item $b \leftarrow 1 \oplus \code{ct\_eq\_zero}(\code{is\_real})$;\quad $M_r \leftarrow \code{ct\_mask}(b)$;\quad $\ell_s \leftarrow \code{ct\_min}(\ell, \min(B, B_{\max}))$.
+  \item $h_{\text{real}} \leftarrow (1 \mid (\code{meta} \ll 1) \mid (\ell_s \ll s_\ell)) \oplus k_{\text{hdr}}$;\quad $h_{\text{chaff}} \leftarrow (k_{\text{hdr}} \mathbin{\&} 1) \mid (r_{\text{loc}}[0..H{-}1] \mathbin{\&} \neg 1)$.
+  \item $\code{wire}[0..H{-}1] \leftarrow \code{ct\_select}(M_r, h_{\text{real}}, h_{\text{chaff}})$.
+  \item \textbf{for} $i = 0$ \textbf{to} $B-1$ (public bound, $8$-byte word-packed): \quad $m_i \leftarrow M_r \mathbin{\&} \code{ct\_mask}(\code{ct\_lt}(i, \ell_s))$;\\
+        $\code{wire}[H+i] \leftarrow \code{ct\_select}(m_i,\; \code{msg}[i] \oplus k_{\text{body}}[i],\; r_{\text{loc}}[H+i])$.
+  \item \emph{(Optional PQ-Hybrid):} $\code{wire} \leftarrow \code{wire} \oplus s_{\text{pqc}}$ \quad \emph{(0 extra QKD bits)}.
+  \item $\code{tag} \leftarrow \bigl(r \cdot \operatorname{horner4}_{\F_{\Mbig}}(\code{AAD} \,\|\, \code{wire},\, r) + u_{e,s}\bigr) \bmod (\Mbig)$;\quad \textbf{return} $(\code{wire}, \code{tag}, \code{ct\_select}(M_r, 8H+8\ell_s, 1))$.
+\end{enumerate}
+\textbf{Verify-Then-Decrypt}(\code{wire}, \code{tag}, $B$, $k_{\text{hdr}}$, $k_{\text{body}}$, \code{AAD}, $r$, $u_{e,s}$, optional $s_{\text{pqc}}$):
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=1pt]
+  \item $\code{tag}' \leftarrow \text{Horner4}_{\F_{\Mbig}}(\code{AAD} \,\|\, \code{wire}, r, u_{e,s})$;\quad $M_{\text{ok}} \leftarrow \code{ct\_mask}(\code{ct\_eq\_zero}(\code{tag} \oplus \code{tag}'))$.
+  \item \emph{(Optional PQ-Hybrid):} $\code{wire}' \leftarrow \code{wire} \oplus s_{\text{pqc}}$;\quad $h_p \leftarrow \code{wire}'[0..H{-}1] \oplus k_{\text{hdr}}$.
+  \item $b \leftarrow (h_p \mathbin{\&} 1) \mathbin{\&} M_{\text{ok}}$;\quad $M_r \leftarrow \code{ct\_mask}(b)$;\quad unmask $\ell_s \leftarrow \code{ct\_min}(\code{len}(h_p), B) \mathbin{\&} M_r$.
+  \item \textbf{for} $i = 0$ \textbf{to} $B-1$: $\code{out}[i] \leftarrow (\code{wire}'[H+i] \oplus k_{\text{body}}[i]) \mathbin{\&} (M_r \mathbin{\&} \code{ct\_mask}(\code{ct\_lt}(i, \ell_s)))$.
+  \item \textbf{return} $(M_{\text{ok}} \neq 0,\; \code{out}, \ell_s, b,\; \code{ct\_select}(M_r, 8H+8\ell_s, 1) \mathbin{\&} M_{\text{ok}})$. \emph{(Outputs zeroized \& cursor unadvanced on bad tag.)}
+\end{enumerate}
+\end{minipage}}
+\caption{Constant-time branchless framing and verify-then-decrypt algorithm shared by ElasticOpaque-QKD and ElasticMesh-QKD.}
+\label{alg:framing}
+\end{figure}
+
+\begin{theorem}[Separate-Source Wire Indistinguishability, \code{elastic\_encrypt\_shared\_local\_imperfect\_indist}]\label{thm:indist}
+Let \code{elasticEncryptFlat} take a shared QKD key distribution $K_{\text{shared}}$ with $\TV(K_{\text{shared}}, U) \le \varepsilon_{\text{PA}}$ paired with an independent uniform local QRNG $U_{\text{loc}}$ on $\{0,1\}^{1+h+B}$. For any two inputs $x_1, x_2 \in \mathcal{M}_B$ (including full payloads vs.\ $1$-bit chaff), $\TV(\text{wire}(x_1), \text{wire}(x_2)) \le 2\varepsilon_{\text{PA}}$, with exact $\TV = 0$ when $K_{\text{shared}} = U$.
+\end{theorem}
+
+\begin{proof}[Proof Sketch (\code{ResilientElastic.lean})]
+The mask selector \code{blendMask} takes shared bits on the active prefix and local QRNG bits on the padding tail. Under $(U, U_{\text{loc}})$, each wire bit independently draws from a distinct uniform source bit, giving a bijection with exactly $2^{1+h+B}$ preimages per output (\code{pushforward\_blendMask\_uniform}). Data processing (\code{tvDist\_data\_processing}) and left-product invariance (\code{tvDist\_prodBitDist\_left\_indep}) lift exact uniformity to $\le \varepsilon_{\text{PA}}$ per input, and the triangle inequality yields $\le 2\varepsilon_{\text{PA}}$.
+\end{proof}
+
+\paragraph{Amortizing the MAC floor with $64$~KB superframes.}
+On a single $4$~KB chaff slot with a $127$-bit MAC, $127/128$ shared QKD bits go to the MAC pad. Aggregating $16$ slots into a fixed-cadence $64$~KB superframe ($32$~ms at $500$~slots/s; $0.5$~ms at $1$~Gbps) behind one $1$-bit flag and one $\F_{\Mbig}$ MAC (\code{verified\_64kb\_superframe\_m127\_savings}) burns only $128$ shared QKD bits on idle superframes: \textbf{4,097$\times$ less} than a $64$~KB CompactOpaque-M127 frame ($524{,}416$~b) and \textbf{4,112$\times$ less} than $16\times 4$~KB single slots ($526{,}336$~b, $99.976\%$ saved) at unconditional forgery probability $\le 4{,}372/(\Mbig) < 2^{-114}$.
+
+\subsection{Stateful Adaptive-Cursor Multi-Block Security and PQ-Hybrid Dual Fallback}
+Two subtle questions arise in deployment: (i)~in practice, \code{BitKeyCursor} advances by a \emph{secret} number of bits per slot across a stream of $R$ privacy-amplified QKD blocks, so could an adaptive adversary learn prior payload lengths through cursor alignment across imperfect PA blocks? (ii)~what if practitioners require defense-in-depth against optical QKD hardware compromise? I resolve both formally in \code{StatefulCursor.lean}:
+
+\begin{theorem}[Stateful Adaptive-Cursor Block-Tight Bound \& PQ-Hybrid Dual Fallback]\label{thm:stateful}
+Let $K_{\text{res}} = \bigotimes_{r=1}^{R} K^{(r)}$ be a flat reservoir of $R$ independent privacy-amplified QKD blocks (each of length $M$ bits with $\TV(K^{(r)}, U_M) \le \varepsilon_{\text{PA}}$) sliced dynamically by a stateful \code{BitKeyCursor} across $T$ epochs under any budget-respecting adaptive adversary $\mathcal{A}$ (whose $t$-th input depends on all previous wire ciphertexts $c_0,\dots,c_{t-1}$). Then:
 \begin{enumerate}[leftmargin=1.5em,itemsep=1pt]
-  \item Under uniform $K_{\text{shared}} = U$, the pushforward of $(U, U_{\text{loc}})$ through \code{blendMask} is exact uniform (\code{pushforward\_blendMask\_uniform}, proved via a bijection showing $2^{1+h+B}$ preimages per mask). Thus, for any two inputs $x_1, x_2 \in \mathcal{M}_B$ (including full payloads vs.\ $1$-bit-key chaff), $\TV(\text{wire}(x_1), \text{wire}(x_2)) = 0$.
-  \item For any privacy-amplified shared key distribution $K_{\text{shared}}$ with $\TV(K_{\text{shared}}, U) \le \varepsilon_{\text{PA}}$ paired with independent uniform local QRNG $U_{\text{loc}}$, $\TV(\text{wire}(x_1), \text{wire}(x_2)) \le 2\varepsilon_{\text{PA}}$.
+  \item \emph{Block-tight adaptive indistinguishability (\code{stateful\_adaptive\_cursor\_block\_bound}):} Any two adaptive strategies $\mathcal{A}_1, \mathcal{A}_2$ induce $T$-slot wire transcripts satisfying
+  \[
+    \TV\bigl(\text{Trans}(\mathcal{A}_1),\; \text{Trans}(\mathcal{A}_2)\bigr) \;\le\; 2 R\,\varepsilon_{\text{PA}}
+    \qquad (\text{exact } 0 \text{ when } \varepsilon_{\text{PA}} = 0).
+  \]
+  Whenever idle chaff stretches $R < T$ PA blocks across $T$ epochs (\code{block\_bound\_strictly\_tighter\_than\_epoch\_bound}), this strictly improves the naive $2 T \varepsilon_{\text{PA}}$ per-epoch union bound (e.g., $1$ PA block of $65{,}536$ bits covers $65{,}536$ idle $1$-bit chaff epochs: $65{,}536\times$ tighter, \code{verified\_65536\_chaff\_block\_tightening}).
+  \item \emph{Blackout-resync wastage (\code{blackout\_resync\_wastage\_bound}):} Against an active attacker forcing $k$ hard blackouts on fixed-stride slabs of size $E_{\text{cap}}$, discarded slab tails are at most $k E_{\text{cap}}$ bits with strictly disjoint slices.
+  \item \emph{Dual-Fallback PQ-Hybrid (\code{hybrid\_elastic\_\{it,pqc\}\_fallback}, \code{hybrid\_chaff\_zero\_extra\_qkd\_bits}):} XORing a free shared computational/PQC keystream $S_{\text{PQC}}$ onto the wire frame consumes $0$ extra QKD bits ($1$-bit chaff preserved) and guarantees $\TV \le 2\varepsilon_{\text{PA}}$ even if $S_{\text{PQC}}$ is completely known to Eve (broken PQC) \emph{and} $\TV \le 2\varepsilon_{\text{PQC}}$ even if both $(K_{\text{QKD}}, U_{\text{loc}})$ are chosen by Eve (compromised optical QKD transceiver).
 \end{enumerate}
 \end{theorem}
 
-\paragraph{Amortizing the single-slot MAC floor with superframes.}
-On a single $4$~KB chaff slot with a $127$-bit MAC, $127$ of the $128$ shared QKD bits ($99.2\%$) go to the MAC pad $u_{e,s}$ rather than the $1$-bit chaff flag. Aggregating $S=16$ slots into a fixed-cadence $64$~KB superframe ($32$~ms window at $500$~slots/s / $16.45$~Mbps; $0.5$~ms at $1$~Gbps) behind one $1$-bit active flag and one certified $\F_{\Mbig}$ MAC (SuperframeElasticOpaque-M127) yields the following exact counts, proved in \code{superframe\_beats\_single\_slot\_mac\_floor} and \code{verified\_64kb\_superframe\_m127\_savings}:
-\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
-  \item $16\times 4$~KB idle single-slot CompactOpaque-M127 consumes $16 \times 32{,}896 = 526{,}336$ shared QKD bits, while a single $64$~KB idle CompactOpaque-M127 frame consumes $524{,}288 + 1 + 127 = 524{,}416$~bits.
-  \item $16\times 4$~KB idle single-slot ElasticOpaque-M127 consumes $16 \times 128 = 2{,}048$~bits ($257\times$ reduction).
-  \item A $64$~KB idle SuperframeElasticOpaque-M127 frame consumes $128$~bits ($4{,}097\times$ less than $64$~KB CompactOpaque apples-to-apples and $4{,}112\times$ less than $16\times 4$~KB single-slot CompactOpaque, saving $99.976\%$), with unconditional forgery probability at most $4{,}372 / (\Mbig) < 2^{-114}$ ($4{,}370$ $15$-byte wire words for $65{,}539$~B plus $2$ AAD words).
-\end{itemize}
+\begin{proof}[Proof Sketch (\code{StatefulCursor.lean})]
+For (1), under uniform $U_{RM}$ and independent per-slot local QRNG, each adaptive step $t$ maps the remaining unused suffix of the reservoir bijectively onto the $t$-th wire slot and remaining suffix (explicit $2^{RM}$ preimage count \code{adaptive\_preimage\_count}), proving the entire $T$-slot adaptive transcript is exact uniform independent of $\mathcal{A}$. Subadditivity across $R$ PA blocks gives $\TV(K_{\text{res}}, U_{RM}) \le R\varepsilon_{\text{PA}}$; data processing plus triangle inequality yields $2 R\varepsilon_{\text{PA}}$. For (3), XORing by any fixed $s_{\text{pqc}}$ is a bijection preserving exact uniformity (Leg~1), while fixing any $(k_{\text{qkd}}, r_{\text{loc}})$ reduces the wire to an OTP under $S_{\text{PQC}}$ (Leg~2).
+\end{proof}
 
 \section{Physical-Layer Fiber Separations}\label{sec:fiber}
 
-I evaluate link survivability using the GLLP single-photon key rate $R_{\text{QKD}}(\eta) = f_{\text{clk}} \cdot \tfrac{1}{2}\eta[1 - h_2(Q) - f_{\text{EC}} h_2(Q)]$ with $f_{\text{clk}}=100$~MHz, $Q=1\%$, $f_{\text{EC}}=1.16$, standard telecom fiber loss $0.2$~dB/km ($\eta = 10^{-0.02 d}$), and constant wire cadence $500\times 4$~KB/s ($16.45$~Mbps).
+Evaluating the GLLP single-photon rate $R_{\text{QKD}}(\eta) = f_{\text{clk}}\cdot\tfrac{1}{2}\eta[1 - h_2(Q) - f_{\text{EC}} h_2(Q)]$ ($f_{\text{clk}}=100$~MHz, $Q=1\%$, $f_{\text{EC}}=1.16$, $0.2$~dB/km SMF-28, $500\times 4$~KB/s $=16.45$~Mbps constant wire cadence) yields two formally proved physical-layer separations (Figures~\ref{fig:fiber} and~\ref{fig:burst}):
 
-\begin{theorem}[Fiber-Survival Separation, \code{elastic\_qkd\_fiber\_survival\_separation}]\label{thm:fiber}
-Whenever $R_{\text{elastic}} \le R_{\text{QKD}}(\eta) < R_{\text{compact}}$, constant-rate CompactOpaque has a strict key deficit and halts, whereas ElasticOpaque maintains a non-negative key balance indefinitely with identical zero wire leakage.
+\begin{theorem}[Fiber-Survival \& Super-Link-Rate Burst Separations]\label{thm:fiber}
+\begin{enumerate}[leftmargin=1.5em,itemsep=1pt]
+  \item \emph{Fiber survival} (\code{elastic\_qkd\_fiber\_survival\_separation}): Whenever $R_{\text{elastic}} \le R_{\text{QKD}}(\eta) < R_{\text{compact}}$, deterministic CompactOpaque halts in strict deficit while ElasticOpaque runs indefinitely with identical zero wire leakage.
+  \item \emph{Super-link-rate bursts} (\code{elastic\_super\_rate\_burst\_survival}): Whenever $R_{\text{chaff}} < R_{\text{QKD}}(\eta) < R_{\text{peak}}$ and reservoir capacity $C_{\max} \ge T_{\text{burst}}(R_{\text{peak}} - R_{\text{QKD}})$, ElasticOpaque charges during $T_{\text{idle}}$ idle slots at rate $R_{\text{QKD}} - R_{\text{chaff}} > 0$ and sustains $T_{\text{burst}}$ consecutive $100\%$-peak frames above the physical QKD rate whenever $T_{\text{burst}}(R_{\text{peak}}-R_{\text{QKD}}) \le T_{\text{idle}}(R_{\text{QKD}}-R_{\text{chaff}})$.
+\end{enumerate}
 \end{theorem}
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=\textwidth]{figures/fig_fiber_survival.pdf}
-  \caption{(a)~Maximum sustainable zero-leakage telecom fiber distance versus application duty cycle at certified $\F_{\Mbig}$ authentication ($16.45$~Mbps constant wire rate, $0.2$~dB/km fiber). (b)~Shared QKD key consumption per $64$~KB window: $4{,}112\times$ reduction vs.\ $16\times 4$~KB CompactOpaque ($4{,}097\times$ vs.\ $64$~KB CompactOpaque) on idle superframes.}
+  \caption{(a)~Maximum sustainable zero-leakage telecom fiber distance versus application duty cycle under certified $\F_{\Mbig}$ authentication ($16.45$~Mbps constant wire cadence, $0.2$~dB/km fiber). (b)~Shared QKD key burn per $64$~KB window: $4{,}112\times$ reduction vs.\ $16\times 4$~KB CompactOpaque ($4{,}097\times$ vs.\ $64$~KB CompactOpaque) on idle superframes.}
   \label{fig:fiber}
 \end{figure}
 
-\begin{table}[t]
-\centering
-\caption{Maximum sustainable zero-leakage telecom fiber distance ($16.45$~Mbps wire rate, $100$~MHz single-photon QKD, $Q=1\%$, $0.2$~dB/km, certified $\F_{\Mbig}$ AAD MAC; values directly from \code{superframe\_m127\_fiber\_survival\_comparison}).}
-\label{tab:fiber}
-\footnotesize
-\setlength{\tabcolsep}{3.5pt}
-\begin{tabular}{@{}rrrrrrr@{}}
-\toprule
-Duty Cycle & Compact-M127 & Elastic 4KB & Superframe 64KB & Key Reduction & Max Fiber (SF) & Extra Fiber \\
-(\% Active) & (Mbps QKD) & (Mbps QKD) & (Mbps QKD) & (vs.\ $16\times 4$KB) & (km) & (vs.\ 20.0~km) \\
-\midrule
-100.0\% & 16.448 & 16.459 & 16.389 & $1.0\times$ & 20.1 & $+0.1$~km \\
-25.0\%  & 16.448 & 4.163  & 4.101  & $4.0\times$ & 50.1 & $+30.2$~km \\
-10.0\%  & 16.448 & 1.704  & 1.643  & $10.0\times$ & 70.0 & $+50.0$~km \\
-5.0\%   & 16.448 & 0.884  & 0.824  & $20.0\times$ & 85.0 & $+65.0$~km \\
-1.0\%   & 16.448 & 0.228  & 0.168  & $97.9\times$ & 119.5 & $+99.5$~km \\
-0.1\%   & 16.448 & 0.080  & 0.020  & $806.5\times$ & 165.3 & $+145.3$~km \\
-0.0\% (Idle) & 16.448 & 0.064 & 0.004 & \textbf{4,112.0$\times$}$^*$ & \textbf{200.7} & \textbf{+180.7~km} \\
-\bottomrule
-\end{tabular}\\[0.3em]
-{\footnotesize $^*$Apples-to-apples against a $64$~KB CompactOpaque-M127 frame ($524{,}416$~bits), the idle reduction is $4{,}097.0\times$. Extra-fiber entries are rounded from unrounded differences (baseline $19.98$~km rounds to $20.0$~km).}
-\end{table}
-
-Figure~\ref{fig:fiber} and Table~\ref{tab:fiber} summarize the resulting distances: with $127$-bit certified authentication, $64$~KB superframes extend zero-leakage range from $20.0$~km to $70.0$~km at $10\%$ duty cycle, $119.5$~km at $1\%$, and $200.7$~km at idle ($+180.7$~km).
-
-\begin{theorem}[Super-Link-Rate Burst Survival, \code{elastic\_super\_rate\_burst\_survival}]\label{thm:burst}
-On any fiber where $R_{\text{chaff}} < R_{\text{QKD}}(\eta) < R_{\text{peak}}$ and local reservoir capacity $C_{\max} \ge T_{\text{burst}}(R_{\text{peak}} - R_{\text{QKD}})$, CompactOpaque drains even while idle ($R_{\text{QKD}} < R_{\text{compact}}$) and cannot charge a reserve. ElasticOpaque charges its reservoir at rate $R_{\text{QKD}} - R_{\text{chaff}} > 0$ over $T_{\text{idle}}$ idle slots and sustains $T_{\text{burst}}$ consecutive $100\%$-peak frames above the fiber's physical QKD rate whenever $T_{\text{burst}}(R_{\text{peak}}-R_{\text{QKD}}) \le T_{\text{idle}}(R_{\text{QKD}}-R_{\text{chaff}})$.
-\end{theorem}
-
-Figure~\ref{fig:burst} illustrates Theorem~\ref{thm:burst} on a $65$~km fiber ($R_{\text{QKD}}=2.069$~Mbps vs.\ $16.46$~Mbps peak wire rate). Even with an $18$~Mbit head start, CompactOpaque-M127 ($16.45$~Mbps) drains at $-14.38$~Mbps and runs empty at $t=1.25$~s while completely idle. Starting from $0$~Mbit, ElasticOpaque charges at $+2.005$~Mbps during idle intervals and sustains repeated $100\%$-peak $16.46$~Mbps bursts without underflow.
+With certified $\F_{\Mbig}$ authentication, $64$~KB superframes extend maximum zero-leakage distance from $20.0$~km ($19.98$~km unrounded) to $50.1$~km at $25\%$ duty cycle ($+30.2$~km), $70.0$~km at $10\%$ ($+50.0$~km), $85.0$~km at $5\%$ ($+65.0$~km), $119.5$~km at $1\%$ ($+99.5$~km), $165.3$~km at $0.1\%$ ($+145.3$~km), and $200.7$~km at idle ($+180.7$~km). On a $65$~km fiber ($R_{\text{QKD}}=2.069$~Mbps vs.\ $16.46$~Mbps peak wire rate; Figure~\ref{fig:burst}), CompactOpaque drains $-14.38$~Mbps while idle (starving at $t=1.25$~s even with an $18$~Mbit head start), whereas ElasticOpaque charges at $+2.005$~Mbps during idle slots and sustains repeated $100\%$-peak $16.46$~Mbps bursts with zero underflow.
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=0.96\textwidth]{figures/fig_burst_reservoir.pdf}
-  \caption{Time-domain simulation of Physical Separation~\#2 on a $65$~km telecom fiber ($R_{\text{QKD}}=2.07$~Mbps $< 16.46$~Mbps peak wire rate). CompactOpaque-M127 drains $-14.38$~Mbps while idle (starving at $t=1.25$~s); ElasticOpaque-QKD~v2 charges at $+2.005$~Mbps during idle intervals and sustains $100\%$-peak bursts above the physical QKD rate.}
+  \includegraphics[width=0.95\textwidth]{figures/fig_burst_reservoir.pdf}
+  \caption{Time-domain reservoir simulation on a $65$~km telecom fiber ($R_{\text{QKD}}=2.07$~Mbps $< 16.46$~Mbps peak wire rate). CompactOpaque-M127 starves at $t=1.25$~s while idle; ElasticOpaque charges at $+2.005$~Mbps during idle intervals and sustains repeated $100\%$-peak bursts above the physical QKD rate.}
   \label{fig:burst}
 \end{figure}
 
 \section{Active-Adversary Resilience and Control-Channel Isolation}\label{sec:resilience}
 
-Variable shared-key advancement introduces three operational concerns: (i)~pointer desynchronization, replay, and reordering under an active MITM; (ii)~potential duty-cycle leakage via QKD refill or epoch-transition traffic; and (iii)~sustained bursts exceeding local reservoir capacity. I formalize these properties in \code{ResilientElastic.lean}.
+Variable encryption-cursor advancement introduces active MITM and side-channel hazards that I close formally in \code{ResilientElastic.lean}:
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+  \item \emph{AAD anti-replay, anti-reorder, and anti-splice (\code{aad\_replay\_reorder\_m127\_rejected}):} Prepending public $64$-bit counters \code{(epoch, seq)} (or $2$-word mesh AAD in Section~\ref{sec:mesh}) inside $\F_{\Mbig}$ bounds forgery on distinct counters by $(k+2)/(\Mbig)$ ($<2^{-118}$ on $4$~KB $=276$ words; $<2^{-88}$ across $N=10^9$ frames via \code{multiframe\_m127\_unforgeable}).
+  \item \emph{Zero-leak cached retransmission (\code{cache\_retransmit\_zero\_leakage\_elastic}):} Retransmitting a cached frame $c_{e,s}$ upon drops incurs $0$ extra QKD bits and preserves $\TV \le 2\varepsilon_{\text{PA}}$ by data processing.
+  \item \emph{Decoupled MAC pads and blackout-only disjoint epochs (\code{epoch\_resync\_disjoint\_slices}):} Per-slot $127$-bit MAC pads $u_{e,s}$ are drawn at fixed stride by public $(e,s)$, decoupled from the continuous steady-state encryption cursor ($e=0$) so no epoch-transition timing side channel arises. Only unrecoverable blackouts advance $e \to e+1$ to a disjoint key slab $[e E_{\text{cap}}, (e+1)E_{\text{cap}})$, while local reservoir underflow throttles application queues to $1$-bit chaff rather than altering wire or QKD cadence.
+  \item \emph{QKD control-channel zero leakage (\code{qkd\_control\_channel\_zero\_leakage}):} Because continuous constant-rate QKD minting $P_{\text{QKD}}$ is statistically independent of application inputs, product-distribution TV invariance proves $\TV(P_{\text{QKD}} \otimes \text{Wire}(x_1), P_{\text{QKD}} \otimes \text{Wire}(x_2)) = \TV(\text{Wire}(x_1), \text{Wire}(x_2)) \le 2\varepsilon_{\text{PA}}$.
+\end{itemize}
+Composing rational Chernoff QBER estimation ($\varepsilon_{\text{PE}} \le 10^{-12}$ at $m=500$ check bits for $11\%$ Eve vs.\ $\le 2\%$ observed QBER), Cascade monotonicity, and the Classical Leftover Hash Lemma~\cite{impagliazzo1989pseudo} yields the additive per-stage classical bound $\varepsilon_{\text{total}} \le \varepsilon_{\text{PE}} + 2\varepsilon_{\text{PA}} + N(k+2)/(\Mbig)$ (\code{composable\_elastic\_v2\_security}; PA error on MAC keys adds linearly under hybrid composition).
 
-\begin{theorem}[AAD Anti-Replay, Anti-Reorder, and Anti-Splice, \code{aad\_replay\_reorder\_m127\_rejected}]\label{thm:aad}
-Prepending public $64$-bit counters \code{(epoch, seq)} as the first two field words of the $\F_{\Mbig}$ polynomial MAC (\code{aadFrameWords}) guarantees that for any two distinct counter pairs $(e_1, s_1) \neq (e_2, s_2)$, even on identical ciphertext bytes, an adversary's forgery probability is at most $(k+2)/(\Mbig)$. For $4$~KB wire frames ($4{,}099$~B, $k = \lceil 4{,}099/15\rceil = 274$ payload words, $k+2 = 276$ total field words), this bound is $<2^{-118}$. Across $N$ frames sharing one reusable $r\in\F_{\Mbig}$ with fresh $127$-bit pads (\code{multiframe\_m127\_unforgeable}), the probability of forging any frame is at most $N(k+2)/(\Mbig)$ ($<2^{-88}$ across $N=10^9$ frames of $4$~KB).
-\end{theorem}
+\section{Lean~4 Formalization, Verified C11 Codegen, and Baselines}\label{sec:codegen}
 
-\begin{theorem}[Drop-Retransmission Zero Leakage, \code{cache\_retransmit\_zero\_leakage\_elastic}]\label{thm:retrans}
-If an active attacker drops slot $(e,s)$ $r$ times and Alice retransmits the cached ciphertext $c_{e,s}$ produced by \code{elasticEncryptFlat} $(r+1)$ times, the data-processing inequality (\code{tvDist\_data\_processing}) guarantees that the $(r+1)$-fold transcript leaks no additional information ($\TV \le 2\varepsilon_{\text{PA}}$, or $0$ for ideal keys) and consumes $0$ additional QKD key bits.
-\end{theorem}
+The complete formalization compiles in pure zero-Mathlib Lean~4.36.0 across $30$ files ($29$ submodules plus root), totaling \textbf{17,303~LOC} and \textbf{654~theorems} ($513$ public, $141$ private), with \textbf{204~flagship theorems} audited via \code{\#print axioms} ($198$ standard kernel axioms \code{[propext, Classical.choice, Quot.sound]} and $6$ zero-axiom constructive proofs), $0$~\code{sorry}, $0$ custom axioms, $0$~\code{native\_decide}, and standalone verification via \code{lake env leanchecker VerifiedQKD} ($86/86$ build jobs; full module breakdown and the $39$-digit Lucas/Pratt primality certificate for $\Mbig$ in Appendix~\ref{app:lean}).
 
-\begin{theorem}[Epoch Resynchronization Isolation, \code{epoch\_resync\_disjoint\_slices}]\label{thm:epoch}
-Partitioning ETSI~GS~QKD~014 blackout-recovery keys into fixed-stride epoch slabs $[e\cdot E_{\text{cap}}, (e+1)\cdot E_{\text{cap}})$ ensures that distinct epochs $e_1 \neq e_2$ access strictly disjoint key indices ($e_1 E_{\text{cap}} + \text{off}_1 \neq e_2 E_{\text{cap}} + \text{off}_2$), allowing hard-blackout resynchronization to epoch $e+1$ without key reuse.
-\end{theorem}
+\paragraph{Machine-word CT IR, \code{MiniC} compiler soundness, and ARM64 binary verifier.}
+Following Fiat-Crypto~\cite{erbsen2019simple}, I formalize a typed constant-time machine-word IR (\code{CodegenIR.lean}, \code{VerifiedCodegen.lean}; $73$ public theorems) over exact $64$-bit words (\code{UInt64}) and $128$-bit limb pairs (\code{U128Limbs}) with explicit \code{pub}/\code{secret} taint labels and leakage-trace operational semantics (\code{evalProgLeak}). I then close the two largest remaining codegen trust gaps directly inside Lean~4:
 
-\begin{theorem}[QKD Control-Channel Zero Leakage, \code{tvDist\_prodBitDist\_left\_indep} and \code{qkd\_control\_channel\_zero\_leakage}]\label{thm:control}
-Let $P_{\text{QKD}} \in \text{BitDist}(q)$ denote the transcript of a continuous constant-rate QKD producer feeding a local ring-buffer reservoir (overflow locally zeroized). Because $P_{\text{QKD}}$ is statistically independent of application inputs $x_1, x_2$, the joint distribution $P_{\text{QKD}} \otimes \text{Wire}(x)$ with $\text{Wire}(x) = \text{elasticEncryptFlat}(K_{\text{shared}}, U_{\text{loc}}, x)$ satisfies
-\[
-  \TV\bigl(P_{\text{QKD}} \otimes \text{Wire}(x_1),\; P_{\text{QKD}} \otimes \text{Wire}(x_2)\bigr)
-  = \TV\bigl(\text{Wire}(x_1),\; \text{Wire}(x_2)\bigr) \le 2\varepsilon_{\text{PA}}.
-\]
-\end{theorem}
-
-\paragraph{Epoch-transition side-channel dilemma and reservoir-underflow backpressure.}
-Variable encryption key consumption creates a design tension if an implementation couples fixed-size encryption slabs to epoch transitions: advancing \code{epoch} whenever an encryption slab is exhausted would leak cumulative payload volume through transition timing, whereas advancing \code{epoch} on a fixed public schedule would discard unused slab bits and give up ElasticOpaque's key savings. ElasticOpaque-QKD~v2 avoids both pitfalls by decoupling the two key streams:
+\begin{theorem}[End-to-End IR $\to$ \code{MiniC} $\to$ ARM64 Constant-Time Chain]\label{thm:ctchain}
 \begin{enumerate}[leftmargin=1.5em,itemsep=1pt]
-  \item \emph{Decoupled fixed-stride MAC pads.} Per-slot $127$-bit MAC pads $u_{e,s}$ are indexed by the public counter $(e, s)$ from a dedicated fixed-rate MAC-pad pool, independent of the variable encryption cursor.
-  \item \emph{Single continuous steady-state encryption epoch.} During normal operation (including dropped frames recovered by cached retransmission), Alice and Bob remain in one continuous epoch ($e=0$) and draw bit-granular encryption key bits from their synchronized constant-rate local ring reservoir, avoiding epoch-transition leakage and wasted key bits.
-  \item \emph{Blackout-only epoch resync and local underflow throttling.} The epoch counter $e$ increments only on unrecoverable link blackouts or peer restarts, moving to disjoint slab $e+1$ (Theorem~\ref{thm:epoch}). This discards at most the unused tail of the aborted slab; an active adversary capable of repeatedly forcing full blackouts therefore trades denial-of-service for slab-tail exhaustion. If an application attempts to sustain a burst beyond the stored reservoir balance $C_{\max}$, local backpressure throttles the application queue to emit $1$-bit-key chaff frames instead of stalling the wire or changing the QKD minting rate, preserving constant wire timing.
+  \item \emph{IR non-interference (\code{ct\_noninterference}):} For any program passing static taint check \code{checkCTProg prog = true} and any states agreeing on \code{pub} variables, $(\text{evalProgLeak prog st}_1).2 = (\text{evalProgLeak prog st}_2).2$. Negative witnesses \code{leaky\_branch\_rejected} and \code{leaky\_mem\_rejected} confirm secret branches and secret array indices are rejected.
+  \item \emph{Bit-exact machine-word refinement:} All $12$ exported kernels (\code{allVerifiedProgs\_all\_ct}) prove zero-overflow bit-for-bit equality to \code{FastMersenne.lean} (\code{ir\_ct\_cond\_sub\_m127\_correct} proving \code{ge = (s+1) >> 127} for $s < 2M_{127}$, $4$-product limb multiply \code{ir\_m127\_mul\_correct}, \code{ir\_m127\_fma\_eq\_mersenne127Fma}, \code{ir\_m61\_fma\_eq\_mersenne61Fma}) and constant-time framing (\code{ir\_mesh\_header\_roundtrip}, \code{ir\_elastic\_byte\_select\_ct\_correct}).
+  \item \emph{Mechanized \code{MiniC} compiler soundness (\code{MiniCSound.lean}):} Compiling straight-line IR ASTs via \code{compileToMiniC} into a formalized \code{MiniC} operational + leakage semantics preserves exact bit-level outputs (\code{compileToMiniC\_preserves\_semantics}) and emits zero branch/memory leakage events (\code{compileToMiniC\_preserves\_ct}, certified across all $12$ kernels in \code{allVerifiedProgs\_miniC\_sound\_and\_ct}, with $12/12$ textual parity against \code{CEmitter.emitProg}).
+  \item \emph{Verified ARM64 disassembly checker (\code{Arm64CTVerify.lean}, \code{lake exe qkd\_arm64\_audit}):} Proves that any ARM64 instruction list passing \code{verifySymbolCT 0} emits zero conditional-branch PC leaks, zero indirect branches, and zero variable-latency \code{udiv}/\code{sdiv} events (\code{verifySymbolCT\_zero\_branch\_no\_pc\_leak}; rejects injected \code{cbz}, \code{udiv}, \code{sdiv}, and \code{br}).
 \end{enumerate}
+\end{theorem}
 
-\paragraph{End-to-end composable bound.}
-Combining Theorems~\ref{thm:indist} and~\ref{thm:aad}--\ref{thm:control} with my rational Chernoff QBER estimation (\code{chernoff\_qber\_lower\_tail}, giving $\varepsilon_{\text{PE}}\le 10^{-12}$ at $m=500$ check bits for $11\%$ Eve vs.\ $\le 2\%$ observed QBER), executable Cascade reconciliation (\code{reconcileCascade\_monotonic}), and the Classical Leftover Hash Lemma (\code{leftover\_hash\_with\_ec\_leakage}: $\Delta^2 \le \tfrac{1}{4}\cdot 2^{m+\text{leak}_{\text{EC}} - H_\infty}$), the theorem \code{composable\_elastic\_v2\_security} (in \code{ResilientElastic.lean}) yields the additive bound over certified prime $\Mbig$:
-\begin{equation}\label{eq:comp}
-  \varepsilon_{\text{total}} \;\le\; \varepsilon_{\text{PE}} \;+\; 2\,\varepsilon_{\text{PA}} \;+\; \frac{N \cdot (k+2)}{\Mbig}.
-\end{equation}
-\emph{Scope note.} \code{composable\_elastic\_v2\_security} mechanizes per-stage classical composition across parameter estimation, Cascade monotonicity, LHL privacy amplification, separate-source \code{elasticEncryptFlat} wire/control-channel/retransmit indistinguishability, and ideal-key multi-frame $\F_{\Mbig}$ AAD MAC unforgeability. When MAC keys $(r, u_{e,s})$ are themselves drawn from $\varepsilon_{\text{PA}}$-imperfect QKD keys, their TV error adds linearly under standard hybrid composition. Full reactive Universal Composability (UC) across adaptive multi-slot scheduling is left outside my mechanized model.
+\begin{proof}[Proof Sketch (\code{CodegenIR}, \code{MiniCSound}, \code{Arm64CTVerify})]
+(1)~proceeds by structural induction on statements maintaining \code{pubEq} across assignments and proving all branch/index expressions depend solely on \code{pub} variables. (3)~proves per-operator bit-exactness of C11 $128$-bit packing, high-limb extraction, and two's-complement masking (\code{c11\_pack128\_eq}, \code{c11\_ctMask128\_eq}), lifting to straight-line sequences by induction. (4)~maps each parsed ARM64 mnemonic to an abstract leak event and proves emptiness by list induction.
+\end{proof}
 
-\section{Pure Lean~4 Formalization and Primality of \texorpdfstring{$\Mbig$}{2\textasciicircum 127-1}}\label{sec:lean}
-
-The formal development compiles under Lean~4.36.0 with zero Mathlib and zero external dependencies: $25$ submodules plus the root file ($26$ \code{.lean} files), $14{,}455$~LOC, $589$~theorems ($472$ public, $117$ private), $174$ kernel-audited theorems ($168$ using only standard axioms \code{[propext, Classical.choice, Quot.sound]} and $6$ zero-axiom constructive proofs), $0$~\code{sorry}, $0$ custom axioms, $0$ \code{native\_decide}, and standalone verification via \code{lake env leanchecker VerifiedQKD} ($75/75$ build jobs). Table~\ref{tab:lean} summarizes the module stack.
-
-\paragraph{Certifying both production Mersenne primes without Mathlib.}
-Because polynomial MAC unforgeability depends on the $\F_p$ root bound (\code{poly\_roots\_le\_deg}), leaving \code{IsPrime p} unproved for the production modulus leaves a genuine trust gap. In \code{MersennePrimes.lean}, I prove Lucas's primality theorem (\code{isPrime\_of\_lucas}) from elementary arithmetic alone (multiplicative order divisibility, Bézout's identity, Euclid's lemma, and finite pigeonhole on $\text{Fin}(n-1)$, without group theory or Euler's totient) alongside a structurally recursive binary modular exponentiation \code{modPowFuel} that reduces directly in Lean's kernel. Using Pratt certificates~\cite{pratt1975every}:
-\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
-  \item $\Msmall = 2{,}305{,}843{,}009{,}213{,}693{,}951$ (witness $a=37$, $2^{61} - 2 = 2\cdot 3^2\cdot 5^2\cdot 7\cdot 11\cdot 13\cdot 31\cdot 41\cdot 61\cdot 151\cdot 331\cdot 1321$) is certified in \code{isPrime\_mersenne61}.
-  \item $\Mbig = 170{,}141{,}183{,}460{,}469{,}231{,}731{,}687{,}303{,}715{,}884{,}105{,}727$ (39 digits; witness $a=43$) has exact factorization
-  \[
-    2^{127} - 2 = 2\cdot 3^3\cdot 7^2\cdot 19\cdot 43\cdot 73\cdot 127\cdot 337\cdot 5419\cdot 92737\cdot 649657\cdot 77158673929,
-  \]
-  with level-1 Pratt witness $a=11$ for $77{,}158{,}673{,}929$, certified in \code{isPrime\_mersenne127} in under $2.5$~s of kernel checking.
-\end{itemize}
-
-\paragraph{Zero-division Mersenne FMA and ILP Horner equivalence.}
-In \code{FastMersenne.lean}, I bridge the mathematical MAC specification to high-speed hardware arithmetic:
-\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
-  \item \code{mersenne61\_fma\_exact} and \code{mersenne127\_fma\_exact}: For $M_q = 2^q - 1$ ($q\in\{61,127\}$) and any field elements $w, r, \text{acc} < M_q$ (covering both $56$-/$120$-bit payload words and all full-width intermediate lane-combining accumulators \code{h0}, \code{e0} in the C engine), I prove $\lfloor(w + r\cdot\text{acc})/2^q\rfloor \le M_q - 2$, so the folded sum $s = \text{lo} + \text{hi}$ satisfies $s < 2 M_q$. One shift-add and one branchless conditional subtract therefore compute $(w + r\cdot\text{acc}) \bmod M_q$ exactly with zero division instructions.
-  \item \code{horner4Mac\_eq\_polyMac} and \code{horner8Mac\_eq\_polyMac}: Splitting input words into $4$ or $8$ interleaved lanes evaluated at $r^4 \bmod p$ or $r^8 \bmod p$ breaks the serial multiplication dependency chain and is proved bit-for-bit identical to \code{CompactOpaque.polyMac} for every list length.
-\end{itemize}
+Running \code{lake exe qkd\_codegen} enforces both \code{checkCTProg} and static type/scope verification (\code{checkTypedProg}) to emit \code{c\_engine/verified\_generated\_m127.h} ($0$-byte diff vs.\ committed header), included directly by \code{c\_engine/verified\_qkd\_v3.c} with zero duplicated field arithmetic. Compiling with \code{clang -O3 -mcpu=native -Wall -Wextra -Werror -std=c11} passes ASan+UBSan ($0$ errors), and piping \code{otool -tv c\_engine/libverified\_qkd\_v3.dylib} into \code{lake exe qkd\_arm64\_audit} returns \textbf{12/12 symbols PASS} ($0$ conditional branches, $0$ indirect branches, and $0$ divisions in all $8$ directly exported Lean-generated kernels; $0$ secret-dependent branches across all $4$ framing wrappers and outlined helper \code{\_v3\_ct\_body\_encrypt}; full table in Appendix~\ref{app:arm64}).
 
 \begin{table}[t]
 \centering
-\caption{Zero-Mathlib Lean~4.36.0 formalization summary ($25$ submodules + root file = $26$ files, $14{,}455$~LOC, $589$~theorems, $174$ kernel-audited, $0$~\code{sorry}, \code{leanchecker} passed).}
-\label{tab:lean}
-\small
-\begin{tabularx}{\textwidth}{@{}l r X@{}}
+\caption{Single-core Apple M4 throughput (Gbps, median of 3 runs via \code{bench\_baselines} linking OpenSSL~3.6.4 \code{libcrypto}, \code{clang -O3 -mcpu=native}): Lean-emitted IT $\F_{\Mbig}$ engine vs.\ hand-written C11 barrier ablation and standard computational crypto.}
+\label{tab:perf}
+\scriptsize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{@{}rrrrrrrrrr@{}}
+\toprule
+Payload & Lean-Gen & Hand-C & OpenSSL & OpenSSL & Lean-Gen & Hand-C & OpenSSL & OpenSSL & PQ-Hybrid \\
+Size & M127 MAC & M127 MAC & Poly1305 & AES-GMAC & Mesh AEAD & Elast.\ AEAD & AES-GCM & ChaCha-P13 & (+0 QKD b) \\
+\midrule
+64~B   & \textbf{17.89} & 16.39 & 14.95 & 10.10 & \textbf{11.14} & 11.12 &  8.07 &  2.39 & 2.60 \\
+512~B  & \textbf{50.01} & 47.33 & 42.35 & 39.64 & 25.05 & 28.36 & 32.87 & 10.49 & 9.62 \\
+4~KB   & \textbf{66.23} & 63.42 & 60.40 & 64.24 & 29.31 & 34.84 & 64.17 & 15.99 & 12.59 \\
+16~KB  & \textbf{68.68} & 66.38 & 62.34 & 68.15 & 29.10 & 34.47 & 68.54 & 16.47 & 12.57 \\
+64~KB  & \textbf{64.98} & 62.97 & 58.35 & 64.95 & 25.49 & 32.88 & 70.22 & 16.53 & 11.07 \\
+\bottomrule
+\end{tabular}\\[0.3em]
+{\scriptsize \emph{Round-trip \& post-processing:} Lean-emitted Mesh Hop round-trip peaks at $16.12$~Gbps ($64$~KB; $15.26$~Gbps at $4$~KB; $2.38~\mu$s median in \code{bench\_baselines}); PQ-Hybrid round-trip reaches $6.38$~Gbps ($4$~KB). Hand-written single-link baseline (\code{elastic\_qkd.c}) reaches $68.86$~Gbps MAC / $17.74$~Gbps round-trip in standalone \code{bench\_qkd}; Lean's extra per-predicate compiler barriers (\code{ct\_lt}/\code{ct\_eq\_zero}) add $0\%$ MAC penalty and $15.6$--$15.9\%$ AEAD body-masking overhead at $4$--$16$~KB while staying $1.83\times$ faster than OpenSSL ChaCha20-Poly1305. Post-processing on the same core: branchless Toeplitz PA ($4096\to 2048$) = $144.5$~Mbps ($28.3~\mu$s); $5$-round non-backtracking C Cascade ($4096$~b @ $2\%$ QBER) = $183.6$~Mbps ($22.3~\mu$s, $4$ residual errors; Python backtracking reaches $0$).}
+\end{table}
+
+\paragraph{External OpenSSL~3 baselines and dual Dudect audit.}
+Table~\ref{tab:perf} and Figure~\ref{fig:v4eval}(a) compare the Lean-emitted C11 library head-to-head against OpenSSL~3.6.4 \code{libcrypto} on the same Apple M4 core. Remarkably, my information-theoretic Lean-emitted $\F_{\Mbig}$ MAC \textbf{outperforms OpenSSL~3 Poly1305 at every payload size} ($66.23$ vs.\ $60.40$~Gbps at $4$~KB; $68.68$ vs.\ $62.34$~Gbps at $16$~KB) and \textbf{matches or exceeds hardware-accelerated ARMv8 AES-256-GMAC} ($66.23$ vs.\ $64.24$~Gbps at $4$~KB; $68.68$ vs.\ $68.15$~Gbps at $16$~KB) because $4$-way ILP over $15$-byte words saturates Apple Silicon $64\times 64\to 128$ multiply pipelines with zero divisions. Full Lean-emitted Mesh AEAD runs $1.83\times$ faster than OpenSSL ChaCha20-Poly1305 ($29.31$ vs.\ $15.99$~Gbps at $4$~KB), and layering the Dual-Fallback PQ-Hybrid ChaCha20 overlay runs at $12.59$~Gbps ($6.38$~Gbps round-trip) with $0$ extra QKD bits. On $4$~KB frames across $152{,}000$ interleaved executions per class (Figure~\ref{fig:mesh_v3}(b)), the Lean-emitted engine passes \textbf{two independent Dudect Welch's $t$-tests}~\cite{reparaz2017dude}: (i)~real payload vs.\ $1$-bit chaff round-trip: $2{,}147.79$~ns vs.\ $2{,}152.98$~ns ($\Delta = 0.241\%$, $|t| = 0.494 < 4.5$); and (ii)~valid MAC tag vs.\ tampered MAC tag decrypt: $1{,}038.27$~ns vs.\ $1{,}032.60$~ns ($\Delta = 0.548\%$, $|t| = 0.594 < 4.5$).
+
+\section{Multi-Hop Trusted-Node QKD Meshes and Live mTLS Evaluation}\label{sec:mesh}
+
+Metropolitan QKD networks span hundreds of kilometers by chaining pairwise optical links across trusted-node relays. On a directed mesh $G = (V, E)$, a global passive wire adversary observing all links simultaneously correlates packet bursts across hops unless every edge emits constant-width synchronous cells, yet deterministic cover traffic starves the longest bottleneck span first.
+
+\paragraph{Formal multi-hop guarantees (\code{MeshOpaque.lean}, $32$ public theorems).}
+Each link $e \in E$ emits a fixed-width cell every synchronous epoch using Algorithm~1's $32$-bit header (Figure~\ref{alg:framing}; $1$-bit flag, $7$-bit target/next-hop ID, $4$-bit TTL, $20$-bit byte length up to $1{,}048{,}575$~B) and $127$-bit $\F_{\Mbig}$ MAC over injective $2$-word public AAD $(\text{epoch} + 2^{64}\text{edge},\; \text{seq} + 2^{64}\text{hop})$.
+
+\begin{theorem}[ElasticMesh-QKD Security, Cut Separation, and Codegen Refinement]\label{thm:mesh}
+\begin{enumerate}[leftmargin=1.5em,itemsep=1pt]
+  \item \emph{Byte-granular $1$~MiB round-trip (\code{mesh\_hop\_byte\_roundtrip}):} Lossless recovery of routing fields and $8\cdot\text{msgBytes}$ payload bits for all byte capacities $< 2^{20}$.
+  \item \emph{Global link and MAC-tag indistinguishability} (\code{mesh\_global\_wire\_with\_mac\_indistinguishability}): Across all $m$ directed links and $T$ pre-allocated epochs, observing every ciphertext frame \emph{and} every $t_{\text{mac}}$-bit authentication tag yields $\TV \le 2T\sum_{e=0}^{m-1}(\varepsilon_{\text{PA}}(e)+\varepsilon_{\text{tag}}(e))$ between any two $T$-epoch multi-hop traffic histories ($0$ for ideal keys and pads).
+  \item \emph{Network-cut converse and bottleneck survival (\code{mesh\_cut\_elastic\_kraft\_converse}, \code{verified\_metro\_5node\_bottleneck\_survival}):} Any deterministic opaque mesh burns $\ge \sum_{e\in S}(C_e+1)$ shared QKD bits/epoch across any cut $S$, whereas ElasticMesh-QKD obeys the per-link Kraft--Shannon frontier and eliminates bottleneck starvation.
+  \item \emph{Active cross-edge anti-tagging, replay rejection, and CT codegen refinement:} \code{mesh\_cross\_edge\_swap\_rejected}, \code{mesh\_cross\_hop\_tagging\_rejected}, and \code{mesh\_replay\_rejected} bound forgery by $(k+2)/(\Mbig)$ over certified $\Mbig$; \code{mesh\_composable\_security\_bound} composes per-edge PE, global wire TV, and multi-edge M127 forgery; and \code{mesh\_hop\_refines\_verified\_ct\_codegen} links the mesh protocol directly to Theorem~\ref{thm:ctchain}.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof Sketch (\code{MeshOpaque.lean})]
+(2)~applies triangle-inequality subadditivity (\code{tvDist\_meshJointDist\_le}) across links and epochs, pairing per-link wire proximity $\varepsilon_{\text{PA}}(e)$ with tag proximity $\varepsilon_{\text{tag}}(e)$. (3)~sums per-link Shannon/Kraft bounds across the cut $S$. (4)~proves the $2$-word AAD map is injective in $\F_{\Mbig}^2$ (\code{mesh\_aad\_pack\_injective}), reducing any cross-edge swap, cross-hop tag, or replay to distinct-polynomial root counting ($\le k+2$ roots).
+\end{proof}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_mesh_hil_v3.pdf}
+  \caption{(a)~Live $5$-node metro QKD mesh baseline ($40$ epochs at $20$~Hz, $4{,}096$~B cells, Lim et al.~\cite{lim2014concise} finite-size decoy-state BB84 rates over $20$--$140$~km): ElasticMesh cuts total key burn by $85.78\times$ ($200\times$ on the $140$~km bottleneck) with $0$ vs.\ $61$ starvation epochs. (b)~Single-core Apple Silicon throughput and dual Dudect Welch's $t$-tests of the Lean-emitted C11 library (\code{libverified\_qkd\_v3.dylib}).}
+  \label{fig:mesh_v3}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_v4_eval.pdf}
+  \caption{(a)~Single-core Apple M4 head-to-head throughput comparing Lean-emitted IT $\F_{\Mbig}$ MAC and Mesh AEAD against OpenSSL~3.6.4 Poly1305, AES-256-GMAC, ChaCha20-Poly1305, and the Dual-Fallback PQ-Hybrid overlay ($+0$ QKD bits). (b)~Live $5$-node metro mesh QKD key reduction across $5\%$--$50\%$ duty cycles, the $120$-epoch Multi-Application bursty trace (VoIP+SCADA+RPC+DASH), and $6.3\times$ $140$~km bottleneck overload (all $100\%$ lossless delivery, $100\%$ ElasticMesh uptime).}
+  \label{fig:v4eval}
+\end{figure}
+
+\paragraph{mTLS ETSI~GS~QKD~014/004 HIL testbed and realistic workload evaluation.}
+In \code{python/verified\_qkd/etsi\_hil.py}, I implement a production mutual-TLS (\code{ssl.CERT\_REQUIRED}, ECDSA P-256 X.509, worker-thread TLS handshake timeout, SAE CN ACL, bounded JSON bodies, atomic duplicate-\code{key\_ID} rejection, in-place single-use OTP zeroization, and HTTP~503 chaff backpressure) ETSI~GS~QKD~014~\cite{etsi2019qkd014} server/client plus an ETSI~GS~QKD~004~\cite{etsi2020qkd004} QoS-over-014 wrapper with an external hardware CLI (\code{--kme-url https://...}) for plugging directly into physical lab KMEs. Because no physical optical bench is attached to the workstation, optical key-fill rates use published Lim et al.~\cite{lim2014concise} finite-size $3$-intensity decoy-state BB84 Eqs.~(1)--(6) (\code{optical\_trace.py}; $\varepsilon_{\text{sec}}=10^{-10}$, $\varepsilon_{\text{cor}}=10^{-15}$, omitting single-pixel detector dead-time saturation and InGaAs afterpulsing; all $3$ hardware presets in Appendix~\ref{app:lim}), while all $10$ mTLS KMEs, dynamic live mTLS key refills (strictly forbidding silent OTP zero-padding), all $5$ asyncio TCP links, and every Lean-emitted C11 call run live.
+
+\begin{table}[t]
+\centering
+\caption{Live $5$-node metro QKD mesh evaluation ($20, 50, 85, 110, 140$~km SMF-28, $20$~Hz, $4{,}096$~B cells, $10$ live mTLS ETSI-014 KMEs, $5$ TCP sockets, Lean-emitted \code{libverified\_qkd\_v3.dylib}) across baseline, $120$-epoch Multi-Application bursty trace, $5\%$--$50\%$ duty sweep, and $6.3\times$ bottleneck overload.}
+\label{tab:mesh_eval}
+\scriptsize
+\setlength{\tabcolsep}{1.7pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Live 5-Node Workload & Epochs & Delivered & Elastic & Determ. & Key Cut & Elast./Det. & E2E $p50/p95/p99$ \\
+(4,096~B, 4,116~B wire) & ($20$~Hz) & (exact) & (bits) & (bits) & ($\times$ / \%) & Uptime (\%) & Latency (ms) \\
+\midrule
+Sparse baseline (Fig.~\ref{fig:mesh_v3}a) & 40 & 6/6 (100\%) & 76,781 & 6,586,035 & \textbf{85.8$\times$} (98.8\%) & \textbf{100.0}/69.5 & 100/200/200 \\
+\textbf{Multi-App (6.0~s)}$^*$ & \textbf{120} & \textbf{85/85 (100\%)} & \textbf{1,180,898} & \textbf{19,756,835} & \textbf{16.7$\times$} (94.0\%) & \textbf{100.0/69.5} & \textbf{100/200/250} \\
+Duty sweep: 5\% active & 40 & 5/5 (100\%) & 47,027 & 6,586,035 & 140.1$\times$ (99.3\%) & 100.0/69.5 & 100/100/100 \\
+Duty sweep: 15\% active & 40 & 15/15 (100\%) & 88,611 & 6,586,035 & 74.3$\times$ (98.7\%) & 100.0/69.5 & 100/100/100 \\
+Duty sweep: 30\% active & 40 & 30/30 (100\%) & 150,987 & 6,586,035 & 43.6$\times$ (97.7\%) & 100.0/69.5 & 100/100/100 \\
+Duty sweep: 50\% active & 40 & 50/50 (100\%) & 234,155 & 6,586,035 & 28.1$\times$ (96.4\%) & 100.0/69.5 & 100/100/100 \\
+\textbf{140~km Overload ($6.3\times$)}$^\dagger$ & \textbf{60} & \textbf{10/10 (100\%)} & \textbf{133,739} & \textbf{9,878,735} & \textbf{73.9$\times$} (98.7\%) & \textbf{100.0/69.7} & \textbf{850/1550/1550} \\
+\bottomrule
+\end{tabular}\\[0.3em]
+{\scriptsize $^*$Multi-App trace ($30.83\%$ real-cell duty cycle, $0.302$~s wall-clock): $28\times 160$~B VoIP ($2$ hops), $22\times 64$~B SCADA (crossing $140$~km E5), $20\times 512$--$1024$~B TLS~1.3 RPC ($3$--$4$ hops), $15\times 4096$~B DASH chunks ($1$--$2$ hops); queuing delay $p50 / p95 / p99 = 0.0 / 50.0 / 58.0$~ms (mean $9.41$~ms); Deterministic uptime on $140$~km E5 collapses to $4.17\%$ ($183/600$ starved mesh-wide vs.\ $0/600$ Elastic). $^\dagger$Sends $6\times 1024$~B bursts directly across $140$~km E5 at $167.0$~kbps ($6.30\times$ its $26.52$~kbps QKD rate), triggering $30$ graceful $128$~b chaff backpressure events with $0$ starvation vs.\ $58/60$ Deterministic starvation on E5 ($3.33\%$ uptime).}
+\end{table}
+
+Table~\ref{tab:mesh_eval} and Figures~\ref{fig:mesh_v3}(a) and~\ref{fig:v4eval}(b) summarize the live mesh evaluation:
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+  \item \emph{Realistic Multi-Application Bursty Trace ($120$ epochs = $6.0$~s):} Across $85$ mixed VoIP, SCADA, TLS~1.3 RPC, and DASH flows, ElasticMesh delivers $85/85$ ($100\%$) bit-exact with $16.73\times$ QKD key savings ($94.02\%$), $100.0\%$ key-buffer uptime ($0/600$ starved), and $p50 / p95 / p99$ queuing delay of $0.0 / 50.0 / 58.0$~ms, whereas deterministic opaque routing suffers $183/600$ starved edge-epochs ($69.5\%$ overall uptime; $4.17\%$ on the $140$~km bottleneck E5 and $43.33\%$ on $110$~km E4).
+  \item \emph{Bottleneck overload stress ($6.30\times$ physical QKD rate):} Deliberately overloading E5 ($140$~km, $26.52$~kbps) with $167.0$~kbps bursts triggers $30$ graceful elastic-chaff backpressure events and still delivers $10/10$ ($100\%$) losslessly with $0$ starvation (vs.\ $58/60$ deterministic starvation on E5).
+  \item \emph{Multi-hop scaling ($1$--$8$ hops, $50$--$400$~km) and $4$-component latency breakdown:} On linear $50$~km/hop chains ($H \in \{1, 2, 4, 6, 8\}$), delivery is $100\%$ lossless with exact $H$-epoch latency, $19.64\times$ key savings, and $1.53$--$8.94$~ms/epoch wall-clock including ephemeral ECDSA PKI and $2H$ live mTLS KMEs. Measuring each $4$~KB hop component directly yields: (1)~Lean-emitted C11 round-trip = $2.38~\mu$s median ($2.44~\mu$s mean); (2)~Python \code{ctypes} FFI = $7.79~\mu$s; (3)~live localhost asyncio TCP = $64.29~\mu$s keepalive ($292.96~\mu$s fresh connect); and (4)~live mTLS ECDSA P-256 ETSI-014 \code{enc\_keys}+\code{dec\_keys} = $3{,}784~\mu$s unamortized ($4$~KB) vs.\ $4{,}422~\mu$s per $16$~KB slab, amortizing to $1{,}105~\mu$s per full $4$~KB real slot and \textbf{4.32~$\mu$s per 128-bit elastic chaff slot}. Live TCP fault-injection tests confirm active rejection of $1$-bit flips, cross-edge swaps, and replays with disjoint-slab mTLS resync ($58/58$ \code{pytest} tests passing).
+\end{itemize}
+
+\section{Related Work and Conclusion}\label{sec:related}
+
+QKD foundations span BB84~\cite{bennett1984quantum}, GLLP~\cite{gottesman2004security}, decoy states~\cite{lo2005decoy}, finite-size decoy-state bounds~\cite{lim2014concise}, Cascade~\cite{brassard1993secret}, universal hashing~\cite{wegman1981new,impagliazzo1989pseudo}, and Renner's composable framework~\cite{renner2005security}. Formally verified cryptography and QKD include FVQKD~\cite{deng2026fvqkd} (coherent BB84 in Rocq), Fiat-Crypto~\cite{erbsen2019simple} (verified prime-field C codegen in Coq), and HACL*~\cite{zinzindohoue2017hacl} (verified computational AEAD in F*/Low*). For traffic-analysis-resistant networking, Vuvuzela~\cite{vandenhooff2015vuvuzela} hides metadata against untrusted mixnet relays via computational onion encryption and differential privacy. As summarized in Table~\ref{tab:related}, my work targets the complementary information-theoretic QKD setting, unifying elastic local-QRNG framing, stateful adaptive-cursor and PQ-hybrid dual-fallback proofs, verified Lean~4 $\to$ \code{MiniC} $\to$ C11 codegen + verified ARM64 CT auditing, and synchronous multi-hop trusted-node QKD meshes in $17{,}303$~LOC of dependency-free Lean~4.36.0~\cite{demoura2021lean4}.
+
+\paragraph{Future work.}
+Open directions include lifting the remaining outer C11 loops in \code{verified\_qkd\_v3.c} into the Lean~4 IR, designing untrusted-relay information-theoretic onion QKD over vertex-disjoint paths, connecting the classical framing proofs to coherent quantum EUR proofs, and running the mTLS ETSI-014 HIL client against physical optical QKD hardware.
+
+\paragraph{Conclusion.}
+Separating scarce fiber-distributed QKD keys from free local QRNG entropy beneath a certified $\F_{\Mbig}$ AAD MAC resolves the conflict between everlasting zero-leakage traffic hiding and optical fiber range across both single links ($+180.7$~km, $4{,}097\times$/$4{,}112\times$ superframe idle savings, $65$~km super-rate bursting) and multi-hop trusted-node metro meshes ($85.78\times$ sparse / $16.73\times$ multi-app / $200\times$ bottleneck savings, $100\%$ vs.\ $69.5\%$ uptime). Verified end-to-end across $30$ zero-Mathlib Lean~4 files ($654$~theorems, \code{MiniC} soundness, and verified ARM64 disassembly), the Lean-emitted C11 engine beats OpenSSL~3 Poly1305 at $68.68$~Gbps with zero secret branches and passes dual Dudect audits.
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\clearpage
+\appendix
+
+\section{Complete 30-File Lean~4 Stack and 39-Digit Pratt Certificate}\label{app:lean}
+
+Table~\ref{tab:lean_full} summarizes all $30$ dependency-free Lean~4.36.0 files ($17{,}303$~LOC, $654$~theorems, $204$~audited, $0$~\code{sorry}, $0$ custom axioms, $0$~\code{native\_decide}, \code{lake env leanchecker VerifiedQKD} PASS on $86/86$ jobs).
+
+\begin{table}[h]
+\centering
+\caption{Complete zero-Mathlib Lean~4.36.0 formalization summary ($29$ submodules + root file = $30$ files, $17{,}303$~LOC, $654$~theorems [$513$ public, $141$ private], $204$ audited [$198$ standard + $6$ zero-axiom], $0$~\code{sorry}, \code{leanchecker} PASS).}
+\label{tab:lean_full}
+\scriptsize
+\begin{tabularx}{\textwidth}{@{}l r >{\raggedright\arraybackslash}X@{}}
 \toprule
 Lean~4 Module Group & LOC & Key Machine-Checked Theorems \\
 \midrule
 \code{RatQ}, \code{QSqrt2} & 1,222 & Exact ordered field $\Q$, Cauchy--Schwarz, $\sqrt{2}\notin\Q$, exact $\Q(\sqrt{2})$. \\
 \code{Quantum}, \code{BB84Attack} & 328 & Exact Born rule, MUBs, Wootters--Zurek No-Cloning~\cite{wootters1982single}, Info--Disturbance, $25\%$ QBER. \\
-\code{LossyChannel}, \code{FiniteKeyConc.} & 654 & Fock-space PNS vs.\ unique photons, GLLP rates, rational Chernoff QBER ($m=500 \Rightarrow \le 10^{-12}$). \\
+\code{LossyChannel}, \code{FiniteKeyConc.} & 654 & Fock-space PNS vs.\ unique photons, GLLP rates, rational Chernoff QBER ($m=500\Rightarrow\le 10^{-12}$). \\
 \code{VerifiedReconciliation} & 751 & Executable Cascade~\cite{brassard1993secret} \code{BINARY} soundness, $\lceil\log_2 n\rceil$ leak bound, interleaver monotonicity. \\
 \code{PrivacyAmp}, \code{LeftoverHash} & 1,178 & Toeplitz $2$-universality bijection ($2^{-m}$) + Classical Leftover Hash Lemma~\cite{impagliazzo1989pseudo}. \\
 \code{OpaqueFrame}, \code{CompactOpaque} & 1,613 & Pigeonhole/Shannon/GMS bounds, $\F_p$ root bound ($\le\deg$), Horner Poly-MAC. \\
 \code{ComposableSecurity} & 525 & TV Data-Processing, imperfect-key indistinguishability, multi-frame MAC. \\
-\code{ElasticOpaque} & 982 & Kraft's inequality over $\Q$, Thm.~\ref{thm:kraft} (\code{online\_cipher\_elastic\_kraft\_converse}), Thm.~\ref{thm:fiber}. \\
-\code{MersennePrimes} & 735 & Lucas primality (\code{isPrime\_of\_lucas}), certified $2^{61}-1$ \& 39-digit $2^{127}-1$, $<2^{-118}$ MAC ($276$ words). \\
-\code{FastMersenne} & 371 & Exact zero-division M61/M127 FMA ($\forall w < M_q$) + $4$-way \& $8$-way ILP Horner equivalence. \\
-\code{ResilientElastic} & 792 & Separate-source Thm.~\ref{thm:indist}, Thm.~\ref{thm:aad}--\ref{thm:control}, Thm.~\ref{thm:burst}, $4{,}097\times$/$4{,}112\times$ superframes, \code{composable\_elastic\_v2\_security}. \\
-\begin{tabular}[t]{@{}l@{}}\code{CodegenIR}, \code{VerifiedCodegen},\\ \code{CEmitter}\end{tabular} & 2,731 & Typed CT IR, leakage-trace \code{ct\_noninterference}, bit-exact M127/M61/mesh-header refinement, \code{qkd\_codegen}. \\
-\code{MeshOpaque} & 1,452 & Byte-granular $1$~MiB round-trip, global link+MAC indistinguishability, cut converse, anti-tagging, codegen refinement. \\
-\begin{tabular}[t]{@{}l@{}}\code{ReconcilOTP}, \code{EndToEnd}, \code{Engine},\\ \code{Main}, \code{Audit}, root \code{VerifiedQKD}\end{tabular} & 1,121 & Verified $100$-photon/$50$-lost witness (\code{"QKD!"}), compiled \code{qkd\_engine}, $174$ \code{\#print axioms} checks. \\
+\code{ElasticOpaque} & 982 & Kraft's inequality over $\Q$, Thm.~\ref{thm:kraft} (\code{online\_cipher\_elastic\_kraft\_converse}), Thm.~\ref{thm:fiber}(1). \\
+\code{MersennePrimes} & 735 & Lucas primality (\code{isPrime\_of\_lucas}), certified $2^{61}-1$ \& 39-digit $2^{127}-1$, $<2^{-118}$ MAC. \\
+\code{FastMersenne} & 371 & Zero-division M61/M127 FMA ($\forall w < M_q$) + $4$-way \& $8$-way ILP Horner equivalence. \\
+\code{ResilientElastic} & 792 & Separate-source Thm.~\ref{thm:indist}, AAD/retransmit/control-channel, Thm.~\ref{thm:fiber}(2), $64$~KB superframes. \\
+\code{CodegenIR}, \code{VerifiedCodegen}, \code{CEmitter} & 2,731 & Typed CT IR, \code{ct\_noninterference}, bit-exact M127/M61/mesh refinement, \code{qkd\_codegen}. \\
+\code{MiniCSound}, \code{Arm64CTVerify}, \code{Arm64AuditMain} & 1,581 & Mechanized \code{MiniC} semantics/CT soundness ($12/12$ kernels) + verified \code{qkd\_arm64\_audit}. \\
+\code{MeshOpaque} & 1,452 & Byte-granular $1$~MiB round-trip, global link+MAC $\TV$, cut converse, anti-tagging, codegen refinement. \\
+\code{StatefulCursor} & 1,230 & Adaptive stateful \code{BitKeyCursor} ($2R\varepsilon_{\text{PA}}$, $65{,}536\times$ tighter), blackout bound, PQ-Hybrid dual fallback. \\
+\code{ReconcilOTP}, \code{EndToEnd}, \code{Engine}, \code{Main}, \code{Audit}, root & 1,158 & $100$-photon/$50$-lost witness (\code{"QKD!"}), \code{qkd\_verify}/\code{qkd\_engine}, $204$ \code{\#print axioms} checks. \\
 \midrule
-\textbf{Total} & \textbf{14,455} & \textbf{589 theorems (472 public, 117 private); 174 audited; 0 \code{sorry}; \code{leanchecker} PASS.} \\
+\textbf{Total (30 files)} & \textbf{17,303} & \textbf{654 theorems (513 public, 141 private); 204 audited; 0 \code{sorry}; \code{leanchecker} PASS.} \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\section{Constant-Time 68.9~Gbps Engine and ETSI GS QKD 014 Evaluation}\label{sec:systems}
+\paragraph{First-principles Pratt primality certificates (\code{MersennePrimes.lean}).}
+Because polynomial MAC unforgeability depends on \code{poly\_roots\_le\_deg} over a prime field $\F_p$, I prove Lucas's primality theorem (\code{isPrime\_of\_lucas}) from elementary arithmetic (Bézout, Euclid's lemma, multiplicative order divisibility, finite pigeonhole on $\text{Fin}(n-1)$) with structurally recursive kernel modular exponentiation \code{modPowFuel}:
+\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+  \item $\Msmall = 2{,}305{,}843{,}009{,}213{,}693{,}951$ (witness $a=37$, $2^{61}-2 = 2\cdot 3^2\cdot 5^2\cdot 7\cdot 11\cdot 13\cdot 31\cdot 41\cdot 61\cdot 151\cdot 331\cdot 1321$) is certified in \code{isPrime\_mersenne61}.
+  \item $\Mbig = 170{,}141{,}183{,}460{,}469{,}231{,}731{,}687{,}303{,}715{,}884{,}105{,}727$ (39 digits; witness $a=43$) factors as $2^{127}-2 = 2\cdot 3^3\cdot 7^2\cdot 19\cdot 43\cdot 73\cdot 127\cdot 337\cdot 5419\cdot 92737\cdot 649657\cdot 77158673929$ (with level-1 Pratt witness $a=11$ for $77{,}158{,}673{,}929$), certified in \code{isPrime\_mersenne127} in under $2.5$~s of kernel checking.
+\end{itemize}
 
-I implemented ElasticOpaque-QKD~v2 in pure C11 (\code{c\_engine/elastic\_qkd.c}, zero external dependencies, compiled with \code{clang -O3 -mcpu=native -Wall -Wextra -std=c11}) on a single Apple Silicon ARM64 core. Each $120$-bit ($15$-byte) word feeds four independent $128\times 128\to 256$-bit \code{m127\_fma\_inline} lanes ($60$~bytes/iteration), using branchless overflow-free reduction \code{ge = (s + 1) >> 127}. To prevent compiler-introduced timing leaks, every length and real/chaff mask uses branchless unsigned bitmask arithmetic guarded by inline-assembly compiler barriers (\code{\_\_asm\_\_ volatile("" : "+r"(x))}). All three high-speed MAC routines (M61 4-way, M61 8-way, and M127 4-way AAD) together with boundary $w = r = \text{acc} = M_{127}-1$ FMA arithmetic are verified bit-for-bit across all $601$ lengths $k \in \{0,\dots,600\}$ against independent reference implementations.
+\clearpage
+\section{Verified ARM64 Binary Audit Table (\code{qkd\_arm64\_audit})}\label{app:arm64}
 
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=\textwidth]{figures/fig_throughput_ct.pdf}
-  \caption{(a)~Single-core Apple Silicon throughput across frame sizes ($64$~B to $64$~KB) for certified $\F_{\Mbig}$ AAD Poly-MAC and constant-time v2 encryption/round-trip. (b)~Verification-to-hardware speed ladder on $4$~KB frames (comparing CompactOpaque-M61 Python/Lean baselines against C11 M127 v2) alongside ARM64 disassembly and Dudect audit results.}
-  \label{fig:perf}
-\end{figure}
+Table~\ref{tab:arm64} reports the exact JSON output of the Lean-verified executable \code{lake exe qkd\_arm64\_audit} executed on \code{otool -tv c\_engine/libverified\_qkd\_v3.dylib} (plus outlined helper \code{\_v3\_ct\_body\_encrypt} for full transparency).
 
-\begin{table}[t]
+\begin{table}[h]
 \centering
-\caption{Single-core Apple Silicon throughput, idle key reduction, and post-processing performance of the C11 engine (\code{clang -O3 -mcpu=native}, verified $601/601$ differential match for M61 4-way, M61 8-way, and M127 4-way AAD).}
-\label{tab:perf}
-\footnotesize
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{@{}rrrrrrr@{}}
+\caption{Exact ARM64 instruction, branch, and division counts verified by Lean~4 executable \code{qkd\_arm64\_audit} on \code{c\_engine/libverified\_qkd\_v3.dylib} (\code{clang -O3 -mcpu=native -std=c11}; \code{overall\_pass = true}, $12/12$ primary symbols).}
+\label{tab:arm64}
+\scriptsize
+\begin{tabular}{@{}llrrrrr@{}}
 \toprule
-Payload & M61 8-Way & M127 4-Way AAD & CT v2 Enc+MAC & CT v2 Round-Trip & Latency & Idle Key Cut \\
-Size & MAC (Gbps) & MAC (Gbps) & (Gbps) & (Gbps) & ($\mu$s/frame) & (vs.\ same size) \\
+Exported ARM64 Symbol & Category & Insns & Cond.\ Br. & Indir.\ Br. & Divs & Status \\
 \midrule
-64~B   & 26.49 & 15.71 & 10.81 &  5.03 & 0.102 & $5.0\times$ \\
-512~B  & 55.45 & 46.12 & 28.00 & 13.97 & 0.293 & $33.0\times$ \\
-4~KB   & 63.91 & 65.94 & 33.30 & 16.30 & 2.010 & $257.0\times$ \\
-16~KB  & 65.93 & 66.30 & \textbf{33.79} & \textbf{17.74} & 7.388 & $1{,}025.0\times$ \\
-64~KB  & 66.94 & \textbf{68.86} & 32.71 & 17.60 & 29.794 & \textbf{4,097.0$\times$}$^*$ \\
+\code{\_qkd\_v3\_ct\_cond\_sub\_m127} & Lean-generated kernel & 7 & 0 & 0 & 0 & PASS ($\le 0$) \\
+\code{\_qkd\_v3\_m127\_add} & Lean-generated kernel & 10 & 0 & 0 & 0 & PASS ($\le 0$) \\
+\code{\_qkd\_v3\_m127\_mul} & Lean-generated kernel & 28 & 0 & 0 & 0 & PASS ($\le 0$) \\
+\code{\_qkd\_v3\_m127\_fma} & Lean-generated kernel & 32 & 0 & 0 & 0 & PASS ($\le 0$) \\
+\code{\_qkd\_v3\_m61\_fma} & Lean-generated kernel & 13 & 0 & 0 & 0 & PASS ($\le 0$) \\
+\code{\_qkd\_v3\_mesh\_header\_mask\_ct} & Lean-generated kernel & 13 & 0 & 0 & 0 & PASS ($\le 0$) \\
+\code{\_qkd\_v3\_mesh\_header\_unmask\_ct} & Lean-generated kernel & 6 & 0 & 0 & 0 & PASS ($\le 0$) \\
+\code{\_qkd\_v3\_elastic\_byte\_select\_ct} & Lean-generated kernel & 15 & 0 & 0 & 0 & PASS ($\le 0$) \\
+\midrule
+\code{\_qkd\_v3\_elastic\_encrypt\_ct} & CT framing wrapper & 89 & 0 & 0 & 0 & PASS ($\le 4$) \\
+\code{\_qkd\_v3\_elastic\_decrypt\_ct} & CT framing wrapper & 118 & 4$^*$ & 0 & 0 & PASS ($\le 4$) \\
+\code{\_qkd\_v3\_mesh\_hop\_encrypt\_ct} & CT framing wrapper & 93 & 0 & 0 & 0 & PASS ($\le 4$) \\
+\code{\_qkd\_v3\_mesh\_hop\_decrypt\_ct} & CT framing wrapper & 123 & 4$^*$ & 0 & 0 & PASS ($\le 4$) \\
+\code{\_v3\_ct\_body\_encrypt} & Outlined CT helper & 65 & 4$^*$ & 0 & 0 & PASS ($\le 4$) \\
 \bottomrule
-\end{tabular}\\[0.35em]
-{\footnotesize $^*$Apples-to-apples vs.\ $64$~KB CompactOpaque-M127 ($524{,}416$ vs.\ $128$~bits); $4{,}112.0\times$ vs.\ $16\times 4$~KB single-slot CompactOpaque. Post-processing (same core): simplified 5-round non-backtracking C Cascade on $4096$~b @ pseudorandom $2\%$ QBER ($82$ errors) = $22.31~\mu$s ($183.6$~Mbps, $824$ leaked bits, $4$ residual errors); full backtracking in Python reaches $0$ residual errors on random $2$--$3\%$ QBER, while Lean \code{qkd\_engine} runs the same $5$-round non-backtracking pass in $2{,}015~\mu$s / $836$ leaked bits ($0$ residual errors on its structured synthetic test pattern); branchless Toeplitz PA $4096\to 2048$ = $28.34~\mu$s ($144.5$~Mbps).}
+\end{tabular}\\[0.25em]
+{\scriptsize $^*$All $4$ conditional branches test strictly public \code{cap\_bytes} loop bounds ($0$ secret-dependent branches). Adversarial tests confirm \code{qkd\_arm64\_audit} exits non-zero on injected \code{cbz}, \code{udiv}, \code{sdiv}, or \code{br}.}
 \end{table}
 
-\paragraph{Throughput and efficiency.}
-Figure~\ref{fig:perf} and Table~\ref{tab:perf} show that the certified $127$-bit M127 AAD MAC reaches $68.86$~Gbps on $64$~KB superframes ($65.94$~Gbps on $4$~KB), outperforming $8$-way M61 ($66.94$~Gbps) because $15$-byte words halve the loop count while keeping ARM64 $64\times 64\to 128$ multiply pipelines full. Full constant-time v2 round-trip peaks at $17.74$~Gbps on $16$~KB ($17.60$~Gbps on $64$~KB and $16.30$~Gbps on $4$~KB: $1{,}592\times$ faster than compiled Lean~4 \code{qkd\_engine} at $10.24$~Mbps and $6{,}680\times$ faster than Python at $2.44$~Mbps on $4$~KB CompactOpaque-M61 frames).
+\section{Lim et al.\ (PRA 2014) Optical Hardware Presets}\label{app:lim}
 
-\paragraph{Constant-time verification (static binary and Dudect).}
-I check constant-time behavior at two levels:
-\begin{enumerate}[leftmargin=1.5em,itemsep=1pt]
-  \item \emph{Compiled ARM64 disassembly audit (\code{otool -tv}).} Inspecting \code{libelastic\_qkd.dylib} (automated in \code{pytest}) confirms that \code{\_qkd\_elastic\_v2\_encrypt\_ct} ($126$ instructions) and \code{\_qkd\_elastic\_v2\_decrypt\_ct} ($109$ instructions) each contain $4$ conditional branch instructions, all on public \code{cap\_bytes} loop bounds, and $0$ secret-dependent conditional branches (\code{b.*}, \code{cbz}, \code{cbnz}, \code{tbz}, \code{tbnz}) on \code{is\_real}, \code{msg\_len}, or \code{tag\_ok}. Secret selection uses only constant-time non-branching ARM64 conditional-select/compare instructions (\code{csetm}/\code{ccmp}/\code{cset}: $2$ in encrypt, $4$ in decrypt).
-  \item \emph{Dudect Welch's $t$-test~\cite{reparaz2017dude}.} Across $152{,}000$ interleaved round-trip executions per class comparing $4$~KB real payloads against $1$-bit-key chaff frames, mean times are $1{,}949.72$~ns vs.\ $1{,}919.32$~ns ($\Delta=1.57\%$, Welch $t = 1.965$, $|t| < 4.5$), showing no statistically significant timing difference.
-\end{enumerate}
+Table~\ref{tab:lim} documents the three physics-calibrated finite-size $3$-intensity decoy-state BB84 parameter sets implemented in \code{python/verified\_qkd/optical\_trace.py} (Lim et al.~\cite{lim2014concise} Eqs.~(1)--(6), SMF-28 $0.20$~dB/km, $f_{\text{EC}}=1.16$, $\varepsilon_{\text{sec}}=10^{-10}$, $\varepsilon_{\text{cor}}=10^{-15}$, $p_{\mu_1}=0.70$, $p_{\mu_2}=0.20$, $p_{\mu_3}=0.10$, $p_Z=0.80$; without single-pixel detector dead-time saturation or InGaAs afterpulsing).
 
-\paragraph{Live ETSI GS QKD 014 v1.1.1 integration.}
-In \code{python/verified\_qkd/etsi014.py}, I implemented paired localhost HTTP/JSON ETSI~GS~QKD~014~\cite{etsi2019qkd014} Key Management Entities (\code{/status}, \code{/enc\_keys}, \code{/dec\_keys}) backed by paired in-memory key stores with atomic single-use key zeroization, fed by a $50\%$-loss unique-single-photon BB84 session ($200{,}000$ pulses $\to 37{,}463$ distilled secret bits). Running a $10$-slot mixed bursty stream at $B = 512$~B capacity ($515$~B constant wire width: a $512$~B MP4 chunk, a $24$~B PNG header, $2$~B \code{"NO"}, and $7$ $1$-bit chaff frames) through the C11 M127 engine with decoupled fixed-stride \code{(epoch, seq)} MAC pads and a bit-granular encryption key cursor (\code{BitKeyCursor}, consuming $4{,}383$ encryption bits $+ 127$ reusable $r + 1{,}270$ MAC pad bits $= 5{,}780$ shared QKD bits) saves $86.36\%$ of shared QKD key bits relative to CompactOpaque-M127 ($42{,}367$ bits). The live session passes single-use zeroization, $1$-bit tamper rejection, slot-0-to-slot-1 replay rejection, cross-epoch splice rejection, drop-and-cached-retransmit recovery, and hard-blackout Epoch~0 $\to$ Epoch~1 resynchronization ($26/26$ v2 \code{pytest} tests in \code{test\_qkd.py}).
-
-\section{Verified Constant-Time Code Generation (\texorpdfstring{Lean~4 $\to$ C11}{Lean 4 to C11})}\label{sec:codegen}
-
-In the v2 engine above, Lean~4 verified the algebraic Mersenne FMA and Horner identities over unbounded $\N$ while the C11 kernels were hand-written and linked via differential tests. To close that arithmetic and constant-time specification gap following the Fiat-Crypto paradigm~\cite{erbsen2019simple}, I build a self-contained constant-time machine-word IR and deterministic C11 code generator inside pure zero-Mathlib Lean~4 (\code{CodegenIR.lean}, \code{VerifiedCodegen.lean}, \code{CEmitter.lean}; $73$ new public theorems).
-
-\paragraph{Machine-word IR and leakage-trace non-interference.}
-The IR models exact $64$-bit words (\code{UInt64}) and $128$-bit limb pairs (\code{U128Limbs = (lo, hi)}) under modular $2^{64}$ and $2^{128}$ semantics, with primitive $64\times 64\to 128$ multiplication, shifts, bitwise operators, and branchless constant-time comparison/mask/select operations (\code{ctLt64}, \code{ctGe64}, \code{ctEqZero64}, \code{ctMask64}, \code{ctSelect64}, \code{ctMask128}, \code{ctSelect128}). Every parameter carries a security label (\code{pub} or \code{secret}). Operational evaluation (\code{evalProgLeak}) emits an explicit \code{LeakageTrace} recording every branch condition, loop bound, and memory-access index.
-
-\begin{theorem}[Constant-Time Non-Interference, \code{ct\_noninterference}]\label{thm:ctni}
-Let \code{checkCTProg} be the decidable static taint verifier enforcing that no \code{secret}-tainted value flows into any branch condition, loop bound, or memory index. For every IR program \code{prog} with \code{checkCTProg prog = true} and any two input states \code{st1}, \code{st2} agreeing on all \code{pub} variables (\code{pubEq}), the emitted leakage traces are identical:
-\[
-  (\text{evalProgLeak}\;\text{prog}\;\text{st}_1).2 \;=\; (\text{evalProgLeak}\;\text{prog}\;\text{st}_2).2.
-\]
-\end{theorem}
-
-As negative sanity checks, \code{leaky\_branch\_rejected} and \code{leaky\_mem\_rejected} certify that \code{checkCTProg} rejects secret-dependent branches and secret-indexed array accesses. All $12$ exported IR kernels satisfy \code{allVerifiedProgs\_all\_ct} (\code{checkCTProg = true}) and prove bit-exact, zero-overflow machine-word refinement:
-\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
-  \item \emph{Certified $\F_{\Mbig}$ and $\F_{\Msmall}$ limb arithmetic:} \code{ir\_ct\_cond\_sub\_m127\_correct} proves that the single-add branchless trick \code{ge = (s + 1) >> 127} computes $s \bmod (\Mbig)$ without $128$-bit overflow for all $s < 2(\Mbig)$; \code{ir\_m127\_add\_correct}, \code{ir\_m127\_mul\_correct} (full $4$-product $64\times 64\to 128$ limb multiply with two-stage Mersenne fold), \code{ir\_m127\_fma\_eq\_mersenne127Fma}, and \code{ir\_m61\_fma\_eq\_mersenne61Fma} prove bit-for-bit equality to \code{FastMersenne.lean}.
-  \item \emph{Constant-time framing and mesh-header kernels:} \code{ir\_mesh\_header\_mask\_ct\_chaff}, \code{ir\_mesh\_header\_mask\_ct\_real}, \code{ir\_mesh\_header\_roundtrip}, \code{ir\_elastic\_byte\_select\_ct\_correct}, \code{ir\_elastic\_byte\_decrypt\_ct\_correct}, and \code{ir\_elastic\_word64\_mask\_ct\_correct} prove lossless constant-time masking where chaff uses only bit~$0$ of the shared key.
-\end{itemize}
-
-\paragraph{Deterministic emission, binary audit, and dual Dudect.}
-Running \code{lake exe qkd\_codegen} runs both \code{checkCTProg} and a strict static type/scope verifier (\code{checkTypedProg}, rejecting implicit \code{u64}/\code{u128} coercions, undeclared variables, and loop-variable shadowing) before deterministically emitting \code{c\_engine/verified\_generated\_m127.h} ($12$ \code{static inline} C11 functions guarded by inline-assembly compiler barriers on \code{ct\_lt}, \code{ct\_eq\_zero}, and \code{ct\_mask}; $0$-byte diff against the committed header). The v3 library (\code{c\_engine/verified\_qkd\_v3.c}) includes this generated header directly with zero duplicated field arithmetic, compiles cleanly under \code{clang -O3 -mcpu=native -Wall -Wextra -Werror -std=c11} and under ASan+UBSan ($0$ errors), clamps payload lengths to the $20$-/$23$-bit header limits, and normalizes arbitrary nonzero \code{is\_real} flags in constant time.
-
-Static ARM64 disassembly (\code{otool -tv libverified\_qkd\_v3.dylib}) confirms \textbf{0 conditional branches and 0 division instructions} across all $8$ directly exported Lean-generated kernels (e.g., $7$ instructions for \code{ct\_cond\_sub\_m127}, $28$ for \code{m127\_mul}, $32$ for \code{m127\_fma}, $13$ for \code{mesh\_header\_mask\_ct}) and $0$ secret-dependent branches across all $4$ framing wrappers. As plotted in Figure~\ref{fig:mesh_v3}(b), the Lean-emitted v3 engine achieves \textbf{68.15~Gbps} on $64$~KB M127 Mesh-AAD MAC ($65.30$~Gbps at $4$~KB) and \textbf{16.12~Gbps} peak Mesh-Hop round-trip ($15.26$~Gbps at $4$~KB), and passes two independent 152,000-frame/class Dudect Welch's $t$-tests at $4$~KB:
-\begin{enumerate}[leftmargin=1.5em,itemsep=1pt]
-  \item \emph{Real payload vs.\ $1$-bit chaff round-trip:} $2{,}147.79$~ns vs.\ $2{,}152.98$~ns ($\Delta = 0.241\%$, $|t| = 0.494 < 4.5$).
-  \item \emph{Valid MAC tag vs.\ tampered MAC tag decrypt:} $1{,}038.27$~ns vs.\ $1{,}032.60$~ns ($\Delta = 0.548\%$, $|t| = 0.594 < 4.5$).
-\end{enumerate}
-
-\section{Multi-Hop Trusted-Node QKD Meshes and mTLS HIL Testbed}\label{sec:mesh}
-
-Deployed metropolitan QKD networks (e.g., Tokyo QKD, Beijing--Shanghai, EuroQCI) span hundreds of kilometers by chaining pairwise QKD links through intermediate trusted-node relays. On a multi-hop mesh $G = (V, E)$, a global external wire adversary observing all links simultaneously can correlate bursts across hops unless every link emits constant-width synchronous cover traffic; yet deterministic cover traffic across a heterogeneous mesh starves the longest bottleneck span first.
-
-\paragraph{Threat model.}
-ElasticMesh-QKD targets the standard ETSI trusted-node QKD architecture: (i)~a computationally unbounded external adversary simultaneously observes all directed fiber links and may tamper with, replay, delay, or swap cells across links; (ii)~intermediate QKD relays are honest trusted nodes that decrypt each incoming hop cell to read routing metadata and re-encrypt onto the outgoing link. Unlike untrusted-relay mixnets such as Vuvuzela~\cite{vandenhooff2015vuvuzela}, relays observe hop payloads and routing targets unless end-to-end OTP or onion encryption is stacked inside the payload.
-
-\paragraph{Protocol and mechanized theorems (\code{MeshOpaque.lean}).}
-Every directed link $e \in E$ emits a fixed-width cell each synchronous epoch: a $32$-bit encrypted header (\code{isReal[0]}, $7$-bit target/next-hop ID \code{nextHopId[1..7]}, $4$-bit \code{ttl[8..11]}, $20$-bit byte length \code{msgLen[12..31]} up to $1{,}048{,}575$~B), a \code{cap\_bytes} body, and a $127$-bit $\F_{\Mbig}$ Poly-MAC over injective $2$-word public AAD $(\text{epoch} + 2^{64}\text{edge},\; \text{seq} + 2^{64}\text{hop})$. Chaff consumes $1 + 127 = 128$ shared QKD bits per hop; real cells consume $32 + 8|m| + 127$ bits. In \code{MeshOpaque.lean} ($32$ public theorems), I prove:
-\begin{itemize}[leftmargin=1.5em,itemsep=1pt]
-  \item \emph{Byte-granular $1$~MiB round-trip (\code{mesh\_hop\_byte\_roundtrip}):} Lossless recovery of header fields and $8\cdot\text{msgBytes}$ payload bits for all byte capacities $< 2^{20}$.
-  \item \emph{Global multi-link and MAC-tag wire indistinguishability (\code{mesh\_global\_wire\_indistinguishability}, \code{mesh\_global\_wire\_with\_mac\_indistinguishability}):} Across all $m$ directed links and $T$ pre-allocated epochs, observing every ciphertext frame and every $t_{\text{mac}}$-bit authentication tag yields $\TV \le 2T\sum_{e=0}^{m-1}(\varepsilon_{\text{PA}}(e) + \varepsilon_{\text{tag}}(e))$ between any two $T$-epoch multi-hop traffic histories ($0$ for ideal keys and pads).
-  \item \emph{Network-cut converse and bottleneck survival (\code{mesh\_deterministic\_cut\_lower\_bound}, \code{mesh\_cut\_elastic\_kraft\_converse}, \code{mesh\_bottleneck\_survival\_separation}):} Any deterministic opaque mesh burns at least $\sum_{e\in S}(C_e + 1)$ shared QKD bits per epoch across any cut $S$, whereas ElasticMesh-QKD obeys the per-link Kraft--Shannon frontier and survives whenever each link's active load plus $128$~b chaff stays below $R_{\text{QKD}}(e)$. The axiom-free witness \code{verified\_metro\_5node\_bottleneck\_survival} certifies the exact $140$~km bottleneck numbers below.
-  \item \emph{Active cross-edge anti-tagging, replay resistance, and codegen refinement:} \code{mesh\_cross\_edge\_swap\_rejected}, \code{mesh\_cross\_hop\_tagging\_rejected}, and \code{mesh\_replay\_rejected} bound forgery by $(k+2)/(\Mbig)$ over certified $\Mbig$; \code{mesh\_composable\_security\_bound} composes per-edge i.i.d.\ Bernoulli Chernoff PE, global multi-epoch wire TV distance, and multi-edge M127 forgery; and \code{mesh\_hop\_refines\_verified\_ct\_codegen} connects the multi-hop protocol directly to Theorem~\ref{thm:ctni} and the machine-word M127 FMA proofs in \code{VerifiedCodegen.lean}.
-\end{itemize}
-
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=\textwidth]{figures/fig_mesh_hil_v3.pdf}
-  \caption{(a)~Live $5$-node heterogeneous metro QKD mesh benchmark ($40$ epochs at $20$~Hz, $4{,}096$~B cells, Lim et al.~\cite{lim2014concise} finite-size decoy-state BB84 rates over $20$--$140$~km SMF-28): ElasticMesh-QKD cuts total QKD key burn by $85.78\times$ ($200\times$ on the $140$~km bottleneck) with $0$ vs.\ $61$ starvation epochs. (b)~Single-core Apple Silicon throughput and dual Dudect Welch's $t$-tests of the Lean-emitted C11 library (\code{qkd\_codegen} $\to$ \code{libverified\_qkd\_v3.dylib}).}
-  \label{fig:mesh_v3}
-\end{figure}
-
-\begin{table}[t]
+\begin{table}[h]
 \centering
-\caption{Live $5$-node metro QKD mesh evaluation ($40$ synchronous epochs at $20$~Hz, $4{,}096$~B payload capacity, $4{,}116$~B constant wire cell, $10$ live mTLS ETSI-014 KMEs, $5$ TCP links, Lean-emitted \code{libverified\_qkd\_v3.dylib}; optical rates from Lim et al.~\cite{lim2014concise} finite-size 3-intensity decoy BB84 at $\varepsilon_{\text{sec}}=10^{-10}$).}
-\label{tab:mesh_v3}
-\footnotesize
+\caption{Physics-calibrated Lim et al.~\cite{lim2014concise} decoy-state BB84 presets and resulting composable secret-key rates (kbps).}
+\label{tab:lim}
+\scriptsize
 \setlength{\tabcolsep}{3.5pt}
-\begin{tabular}{@{}lrrrrrrr@{}}
+\begin{tabular}{@{}lrrrrrrrrrr@{}}
 \toprule
-Directed Edge & Span & Lim $R_{\text{QKD}}$ & Real/Chaff & Elastic QKD & Determ.\ QKD & Saved & Starved Epochs \\
-(Metro Topology) & (km) & (kbps) & (40 epochs) & (bits) & (bits) & (\%) & (Elast.\ / Det.) \\
+Hardware Preset & $f_{\text{rep}}$ & $\eta_{\text{det}}$ & $p_{\text{dc}}$ & $e_{\text{mis}}$ & $N_{\text{pulses}}$ & 20~km & 50~km & 85~km & 110~km & 140~km \\
 \midrule
-E1 ($1\!\to\!2$) & 20  & 23,397.41 & 3 / 37 & 16,780 & 1,317,207 & 98.73\% & 0 / 0 \\
-E2 ($2\!\to\!3$) & 50  &  5,621.04 & 3 / 37 & 16,268 & 1,317,207 & 98.76\% & 0 / 0 \\
-E3 ($3\!\to\!4$) & 85  &  1,023.79 & 3 / 37 & 18,316 & 1,317,207 & 98.61\% & 0 / 0 \\
-E4 ($4\!\to\!5$) & 110 &    276.13 & 3 / 37 & 18,828 & 1,317,207 & 98.57\% & 0 / 22 \\
-E5 ($5\!\to\!1$) & 140 &     26.52 & 2 / 38 &  6,589 & 1,317,207 & \textbf{99.50\%} & \textbf{0 / 39} \\
-\midrule
-\textbf{Total (5 links)} & -- & -- & \textbf{14 / 186} & \textbf{76,781} & \textbf{6,586,035} & \textbf{98.83\%} & \textbf{0 / 61} \\
+\code{metro\_snspd\_1p25ghz} & 1.25~GHz & 0.65 & $10^{-7}$ & 0.8\% & $10^{10}$ & 23,397.41 & 5,621.04 & 1,023.79 & 276.13 & 26.52 \\
+\code{metro\_ingaas\_1ghz} & 1.00~GHz & 0.20 & $10^{-6}$ & 1.0\% & $10^{10}$ &  4,534.80 & 1,038.08 &   144.51 &   0.00 &  0.00 \\
+\code{clavis\_lab\_100mhz} & 100~MHz & 0.15 & $2{\times}10^{-6}$ & 1.2\% & $10^{9}$ &    208.73 &    10.75 &     0.00 &   0.00 &  0.00 \\
 \bottomrule
 \end{tabular}
 \end{table}
-
-\paragraph{mTLS ETSI~GS~QKD~014/004 HIL connector and live $5$-node evaluation.}
-In \code{python/verified\_qkd/etsi\_hil.py}, I implement a mutual-TLS (\code{ssl.CERT\_REQUIRED}, ECDSA P-256 X.509) ETSI~GS~QKD~014~\cite{etsi2019qkd014} client/server and ETSI~GS~QKD~004~\cite{etsi2020qkd004} QoS-over-014 session wrapper featuring worker-thread TLS handshakes with timeouts, SAE CN access control, bounded JSON bodies, atomic duplicate-\code{key\_ID} rejection, in-place single-use OTP zeroization, HTTP~503 elastic-chaff backpressure, and an external hardware CLI (\code{--kme-url https://...}) for plugging directly into physical lab KMEs. Because no physical optical bench is attached to the evaluation workstation, optical key-fill rates are simulated using Lim et al.~\cite{lim2014concise} finite-size $3$-intensity decoy-state BB84 Eqs.~(1)--(6) (\code{optical\_trace.py}; $\varepsilon_{\text{sec}}=10^{-10}$, $\varepsilon_{\text{cor}}=10^{-15}$, $1.25$~GHz SNSPD profile without single-pixel dead-time saturation or InGaAs afterpulsing), while all $10$ mTLS KMEs, dynamic live mTLS key refills (strictly forbidding silent OTP zero-padding), $5$ asyncio TCP links, and every per-hop Lean-emitted C11 call execute live.
-
-Table~\ref{tab:mesh_v3} and Figure~\ref{fig:mesh_v3}(a) report a $40$-epoch ($20$~Hz, $4{,}096$~B cell) bursty multi-hop workload ($1$-hop to $4$-hop flows crossing the $140$~km bottleneck). All $6$ multi-hop messages arrive losslessly in $0.113$~s wall-clock time ($4{,}116$~B constant wire cells; $3.9$--$4.9~\mu$s/hop via \code{ctypes}). ElasticMesh-QKD burns $76{,}781$ shared QKD bits versus $6{,}586{,}035$ bits for deterministic opaque routing ($85.78\times$ reduction, $98.83\%$ saved) with $0$ starvation epochs across all $5$ links, whereas deterministic opaque routing starves on $22/40$ epochs on the $110$~km link and $39/40$ epochs on the $140$~km bottleneck ($6{,}589$ vs.\ $1{,}317{,}207$~bits, $200\times$ reduction). Live TCP fault-injection tests confirm rejection of $1$-bit flips, cross-edge cell swaps, and epoch replays followed by disjoint-slab mTLS resynchronization ($45/45$ \code{pytest} tests passing across v2, v3 codegen, and mesh/HIL suites).
-
-\section{Related Work and Conclusion}\label{sec:related}
-
-Classical QKD security builds on BB84~\cite{bennett1984quantum}, GLLP~\cite{gottesman2004security}, decoy states~\cite{lo2005decoy}, finite-size decoy-state bounds~\cite{lim2014concise}, Cascade~\cite{brassard1993secret}, universal hashing~\cite{wegman1981new,impagliazzo1989pseudo}, and Renner's composable framework~\cite{renner2005security}. On the formal verification side, FVQKD~\cite{deng2026fvqkd} mechanized coherent-attack BB84 security in Rocq, and Fiat-Crypto~\cite{erbsen2019simple} pioneered verified high-speed constant-time C generation for prime-field arithmetic in Coq. For metadata-hiding networks, Vuvuzela~\cite{vandenhooff2015vuvuzela} achieves strong traffic-analysis resistance against global adversaries and untrusted mixnet relays using differential privacy and computational onion encryption. My work addresses the complementary information-theoretic QKD setting: combining an elastic shared-QKD / local-QRNG framing layer, verified Lean~4 $\to$ C11 constant-time field and framing code generation, and synchronous multi-hop trusted-node QKD mesh traffic hiding in $14{,}455$~LOC of dependency-free Lean~4.36.0~\cite{demoura2021lean4}.
-
-\paragraph{Future work.}
-Remaining open directions include extending verified code generation past the $12$ straight-line kernels to the outer C11 loops and compiler backend (e.g., via CompCert or Aeneas), layering end-to-end onion encryption for untrusted-relay QKD mixnets, mechanizing reactive adaptive-cursor UC composition across multi-slot schedules, and evaluating the mTLS ETSI-014 HIL client against commercial physical optical QKD links.
-
-\paragraph{Conclusion.}
-Separating scarce fiber-distributed QKD key bits from local QRNG entropy beneath a constant-width certified $\F_{\Mbig}$ AAD MAC eases the trade-off between zero-leakage traffic-analysis resistance and optical fiber distance across both single links and multi-hop trusted-node QKD meshes. ElasticOpaque-QKD~v2 lowers idle key consumption by $4{,}097\times$ apples-to-apples ($4{,}112\times$ vs.\ $16\times 4$~KB single slots), extends zero-leakage telecom fiber range by up to $+180.7$~km, and enables super-link-rate bursting on $65$~km links; ElasticMesh-QKD extends these gains to heterogeneous $20$--$140$~km metro meshes ($85.78\times$ total and $200\times$ bottleneck savings, $0$ vs.\ $61$ starved epochs); and my zero-Mathlib Lean~4 constant-time code generator emits $68.15$~Gbps branchless C11 kernels verified for leakage-trace non-interference and passing dual Dudect timing audits.
-
-\bibliographystyle{plain}
-\bibliography{references}
 
 \end{document}

@@ -5,7 +5,7 @@ type: software
 authors:
   - family-names: "Hou"
     given-names: "Steven"
-version: "3.0.0"
+version: "4.0.0"
 date-released: "2026-12-04"
 repository-code: "https://github.com/Steve8323/elastic-opaque-qkd"
 license: "MIT"
