@@ -84,7 +84,7 @@ def make_fig_architecture(out_path: str) -> None:
     _box(ax, 0.345, 0.62, 0.29, 0.26, "#ECFDF5", TEAL, lw=1.4)
     ax.text(0.49, 0.835, "2. Bounded Local Ring Reservoir", fontsize=9.3, fontweight="bold", color=TEAL, ha="center", va="center")
     ax.text(0.49, 0.725,
-            "Capacity C_max (overflow zeroized locally)\nCharges during idle slots (+R_QKD − R_chaff)\nSustains 100%-peak bursts above R_QKD\nZero back-pressure signal on fiber!",
+            "Capacity C_max (overflow zeroized locally)\nCharges during idle slots (+R_QKD − R_chaff)\nSustains 100%-peak bursts above R_QKD\nNo back-pressure signal on fiber",
             fontsize=8.0, color=NAVY, ha="center", va="center", linespacing=1.35)
 
     _box(ax, 0.69, 0.62, 0.29, 0.26, "#F5F3FF", PURPLE, lw=1.4)
@@ -113,7 +113,7 @@ def make_fig_architecture(out_path: str) -> None:
     ax.text(0.471, 0.395, "Payload m (8ℓ bits)\n⊕ k_body (Shared QKD)", fontsize=7.8, fontweight="bold", color=NAVY, ha="center", va="center")
 
     _box(ax, 0.589, 0.345, 0.185, 0.10, "#D1FAE5", TEAL, lw=1.1, r=0.008)
-    ax.text(0.6815, 0.395, "FREE Local QRNG\n(B − ℓ bytes, 0 QKD!)", fontsize=7.7, fontweight="bold", color=TEAL, ha="center", va="center")
+    ax.text(0.6815, 0.395, "Local QRNG Pad\n(B − ℓ bytes, 0 QKD)", fontsize=7.7, fontweight="bold", color=TEAL, ha="center", va="center")
 
     _box(ax, 0.782, 0.345, 0.185, 0.10, "#EDE9FE", PURPLE, lw=1.1, r=0.008)
     ax.text(0.8745, 0.395, "M127 AAD Tag (127b)\n(epoch, seq, wire) <2⁻¹¹⁴", fontsize=7.5, fontweight="bold", color=PURPLE, ha="center", va="center")
@@ -121,14 +121,14 @@ def make_fig_architecture(out_path: str) -> None:
     # Row B: CHAFF frame
     ax.text(0.035, 0.225, "CHAFF\n(Idle)", fontsize=8.3, fontweight="bold", color=TEAL, ha="left", va="center")
     _box(ax, 0.115, 0.175, 0.095, 0.10, "#FEE2E2", CRIMSON, lw=1.2, r=0.008)
-    ax.text(0.1625, 0.225, "Flag=0\n⊕ k₀ (1b!)", fontsize=7.6, fontweight="bold", color=CRIMSON, ha="center", va="center")
+    ax.text(0.1625, 0.225, "Flag=0\n⊕ k₀ (1b)", fontsize=7.6, fontweight="bold", color=CRIMSON, ha="center", va="center")
 
     _box(ax, 0.218, 0.175, 0.556, 0.10, "#D1FAE5", TEAL, lw=1.2, r=0.008)
-    ax.text(0.496, 0.225, "FREE Local QRNG Padding (23 header bits + ALL B body bytes → 0 shared QKD bits!)",
-            fontsize=7.1, fontweight="bold", color=TEAL, ha="center", va="center")
+    ax.text(0.496, 0.225, "Local QRNG Padding (23 header bits + all B body bytes; 0 shared QKD bits)",
+            fontsize=7.2, fontweight="bold", color=TEAL, ha="center", va="center")
 
     _box(ax, 0.782, 0.175, 0.185, 0.10, "#EDE9FE", PURPLE, lw=1.1, r=0.008)
-    ax.text(0.8745, 0.225, "M127 AAD Tag (127b)\nTotal Chaff = 128b!", fontsize=7.4, fontweight="bold", color=PURPLE, ha="center", va="center")
+    ax.text(0.8745, 0.225, "M127 AAD Tag (127b)\nTotal Chaff = 128b", fontsize=7.4, fontweight="bold", color=PURPLE, ha="center", va="center")
 
     # Bottom security summary strip inside box
     ax.text(0.50, 0.095,
@@ -256,7 +256,7 @@ def make_fig_burst_reservoir(out_path: str) -> None:
     fig, ax = plt.subplots(figsize=(10.0, 3.6), facecolor="white")
     ax.grid(True)
     ax.axvspan(9.0, 10.0, color="#DBEAFE", alpha=0.55,
-               label=f"100% Full-Wire Peak Burst ({r_peak_mbps:.2f} Mbps > {r_qkd_mbps:.2f} Mbps QKD!)")
+               label=f"100% Full-Wire Peak Burst ({r_peak_mbps:.2f} Mbps > {r_qkd_mbps:.2f} Mbps QKD)")
     ax.axvspan(12.5, 13.0, color="#DBEAFE", alpha=0.55)
 
     ax.plot(ts, buf_elastic, color=TEAL, lw=2.5, label="ElasticOpaque-QKD v2 Reservoir (starts empty at 0 Mbit)")
@@ -266,8 +266,8 @@ def make_fig_burst_reservoir(out_path: str) -> None:
     if starved_t is not None:
         ax.plot([starved_t], [0.0], "X", color=CRIMSON, ms=8.5, zorder=6)
         ax.annotate(
-            f"CompactOpaque STARVES at t = {starved_t:.2f} s\n"
-            f"(drains {compact_drain:.2f} Mbps even while IDLE!)",
+            f"CompactOpaque starves at t = {starved_t:.2f} s\n"
+            f"(drains {compact_drain:.2f} Mbps while idle)",
             xy=(starved_t, 0.2), xytext=(3.1, 1.9),
             fontsize=8.1, fontweight="bold", color=CRIMSON,
             bbox=dict(boxstyle="round,pad=0.32", fc="#FFF1F2", ec=CRIMSON, lw=1.0),
@@ -275,14 +275,14 @@ def make_fig_burst_reservoir(out_path: str) -> None:
         )
 
     ax.annotate(
-        f"Charges +{charge_rate:.3f} Mbps while idle\n(0-bit wire & QKD-control leak!)",
+        f"Charges +{charge_rate:.3f} Mbps while idle\n(0-bit wire and control-channel leak)",
         xy=(5.2, buf_elastic[int(5.2 / dt)]), xytext=(1.55, 14.6),
         fontsize=8.1, fontweight="bold", color=TEAL,
         bbox=dict(boxstyle="round,pad=0.32", fc="#ECFDF5", ec=TEAL, lw=1.0),
         arrowprops=dict(arrowstyle="->", color=TEAL, lw=1.3),
     )
     ax.annotate(
-        f"Survives 100%-peak {r_peak_mbps:.2f} Mbps\nburst ABOVE fiber QKD rate!",
+        f"Sustains 100%-peak {r_peak_mbps:.2f} Mbps\nburst above fiber QKD rate",
         xy=(10.0, buf_elastic[int(10.0 / dt)]), xytext=(9.45, 15.2),
         fontsize=7.9, fontweight="bold", color=BLUE,
         bbox=dict(boxstyle="round,pad=0.32", fc="#EFF6FF", ec=BLUE, lw=1.0),

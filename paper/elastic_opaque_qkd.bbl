@@ -10,12 +10,12 @@ Charles~H. Bennett and Gilles Brassard.
 Gilles Brassard and Louis Salvail.
 \newblock Secret-key reconciliation by public discussion.
 \newblock In {\em Advances in Cryptology --- EUROCRYPT '93}, volume 765 of {\em
-  LNCS}, pages 410--423. Springer, 1993.
+  LNCS}, pages 410--423. Springer, 1994.
 
 \bibitem{demoura2021lean4}
 Leonardo de~Moura and Sebastian Ullrich.
 \newblock The {Lean 4} theorem prover and programming language.
-\newblock In {\em Automated Deduction --- CADE 28}, volume 12699 of {\em LNCS},
+\newblock In {\em Automated Deduction --- CADE 28}, volume 12695 of {\em LNCS},
   pages 625--635. Springer, 2021.
 
 \bibitem{deng2026fvqkd}
