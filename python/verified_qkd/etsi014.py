@@ -225,18 +225,31 @@ class BitKeyCursor:
         self._bits = np.unpackbits(np.frombuffer(slab, dtype=np.uint8), bitorder="little")
         self.bit_pos: int = 0
 
+    def remaining_bits(self) -> int:
+        return max(0, len(self._bits) - self.bit_pos)
+
+    def append_slab(self, extra_slab: bytes) -> None:
+        if not extra_slab:
+            return
+        extra_bits = np.unpackbits(np.frombuffer(extra_slab, dtype=np.uint8), bitorder="little")
+        self._bits = np.concatenate([self._bits, extra_bits])
+
     def peek_bytes(self, n_bytes: int) -> bytes:
         need = n_bytes * 8
         end = self.bit_pos + need
-        if end <= len(self._bits):
-            slice_bits = self._bits[self.bit_pos : end]
-        else:
-            avail = self._bits[self.bit_pos :]
-            pad = np.zeros(need - len(avail), dtype=np.uint8)
-            slice_bits = np.concatenate([avail, pad])
+        if end > len(self._bits):
+            raise RuntimeError(
+                f"BitKeyCursor exhausted: need {need} bits at bit_pos={self.bit_pos}, "
+                f"only {self.remaining_bits()} bits remaining (zero-padding OTP keys is forbidden)"
+            )
+        slice_bits = self._bits[self.bit_pos : end]
         return np.packbits(slice_bits, bitorder="little").tobytes()
 
     def advance_bits(self, n_bits: int) -> None:
+        if self.bit_pos + n_bits > len(self._bits):
+            raise RuntimeError(
+                f"BitKeyCursor advance overflow: bit_pos={self.bit_pos} + {n_bits} > {len(self._bits)}"
+            )
         self.bit_pos += n_bits
 
 

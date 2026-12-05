@@ -1,12 +1,26 @@
 /-
   VerifiedQKD.MeshOpaque
-  INNOVATION #2: **`ElasticMesh-QKD`** — Formally Verified Multi-Hop Anonymous
-  Traffic-Hiding QKD Mesh Network (Pure Lean 4.36.0, Zero Mathlib, Zero `sorry`,
+  INNOVATION #2: **`ElasticMesh-QKD`** — Formally Verified Multi-Hop Traffic-Hiding
+  Trusted-Node QKD Mesh Network (Pure Lean 4.36.0, Zero Mathlib, Zero `sorry`,
   Zero Custom Axioms).
 
+  **Threat Model (Standard ETSI Trusted-Node QKD Mesh Architecture)**:
+    - External adversary: computationally unbounded **global passive & active link adversary**
+      simultaneously observing and tampering with ALL directed optical/classical fiber links
+      across `T` synchronous fixed-rate opaque epochs (zero link-rate, length, activity, or
+      cross-link flow-correlation leakage).
+    - Relay nodes: **honest/trusted intermediate QKD relays** (matching deployed ETSI QKD
+      trusted-node networks such as Tokyo QKD, Beijing-Shanghai, and EuroQCI), which decrypt
+      each hop cell to inspect routing metadata (`nextHopId`, `ttl`) and re-encrypt onto the
+      next hop. Stack end-to-end OTP or onion encryption inside payloads if untrusted-relay
+      confidentiality or sender/receiver anonymity against relays is required.
+    - Scope notes: `mesh_multi_epoch_global_indistinguishability` and
+      `mesh_global_wire_with_mac_indistinguishability` model pre-allocated per-epoch key slices
+      (not reactive adaptive cursor slicing); `mesh_composable_security_bound` performs classical
+      per-stage additive composition with i.i.d. Bernoulli QBER PE and exact-uniform `r`.
+
   Extends single-link `ElasticOpaque-QKD` to arbitrary directed multi-hop QKD mesh
-  topologies where a **global passive & active adversary** simultaneously observes and
-  tampers with ALL directed links across `T` synchronous fixed-rate opaque epochs:
+  topologies:
 
     1. **Locked 32-Bit Mesh Wire Header & Lossless Per-Hop Elastic Framing**:
        - `MeshHeader`: bit `0` = `isReal`, bits `1..7` = `nextHopId` (`0..127`; `0` = local dest),
@@ -272,8 +286,8 @@ private theorem mesh_hop_roundtrip_aux {h B : Nat} (hh : 2 ^ 31 ≤ 2 ^ h) (hcap
       cases p.msg.bits[idx]'hi2 <;> cases kBody ⟨idx, by omega⟩ <;> rfl
 
 /--
-  **EXACT PER-HOP LOSSLESS RECOVERY (`mesh_hop_roundtrip`)**:
-  For ANY cell capacity `B < 2^20`, ANY shared QKD key `(kFlag, kMeta, kBody)`,
+  **EXACT PER-HOP BIT-LEVEL LOSSLESS RECOVERY (`mesh_hop_roundtrip`)**:
+  For ANY abstract bit-capacity `B < 2^20` bits, ANY shared QKD key `(kFlag, kMeta, kBody)`,
   ANY local QRNG `(rMeta, rBody)`, and ANY input `x : Option (MeshPayload B)`:
       `meshHopDecrypt kFlag kMeta kBody (meshHopEncrypt kFlag kMeta kBody rMeta rBody x) = x`!
 -/
@@ -293,6 +307,137 @@ theorem mesh_hop_roundtrip {B : Nat} (hcap : B < 2 ^ 20)
     have hx : xor (xor true kFlag) kFlag = true := by cases kFlag <;> rfl
     simp only [hx, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
     exact congrArg some (mesh_hop_roundtrip_aux (h := 31) (Nat.le_refl _) hcap kMeta kBody rBody p)
+
+/-- Byte-granular multi-hop cell payload matching the exact C11/Python ABI (`capBytes < 2^20`, up to 1 MiB!). -/
+@[ext]
+structure MeshBytePayload (capBytes : Nat) where
+  nextHopId : Nat
+  hNext     : nextHopId < 2 ^ 7
+  ttl       : Nat
+  hTtl      : ttl < 2 ^ 4
+  msgBytes  : Nat
+  hBytes    : msgBytes ≤ capBytes
+  bodyBits  : MsgLe (8 * capBytes)
+  hBitLen   : bodyBits.bits.length = 8 * msgBytes
+
+/-- Byte-granular per-hop `ElasticMesh-QKD` encryptor packing `msgBytes < 2^20` (bytes!) into the 20-bit header. -/
+def meshHopByteEncrypt {capBytes : Nat}
+    (kFlag : Bool) (kMeta : Fin 31 → Bool) (kBody : Fin (8 * capBytes) → Bool)
+    (rMeta : Fin 31 → Bool) (rBody : Fin (8 * capBytes) → Bool)
+    (x : Option (MeshBytePayload capBytes)) : MeshCell (8 * capBytes) :=
+  match x with
+  | none =>
+    { flagBit := xor false kFlag, metaBits := rMeta, bodyBits := rBody }
+  | some p =>
+    let metaNat := encodeMeshMeta31 p.nextHopId p.ttl p.msgBytes
+    let metaEnc := encodeNatBits 31 metaNat
+    { flagBit  := xor true kFlag
+      metaBits := fun i => xor (metaEnc i) (kMeta i)
+      bodyBits := fun i =>
+        if hi : i.val < p.bodyBits.bits.length then
+          xor (p.bodyBits.bits[i.val]'hi) (kBody i)
+        else
+          rBody i }
+
+/-- Byte-granular per-hop `ElasticMesh-QKD` decryptor matching the C11 `uint32_t msg_len` byte ABI up to 1,048,575 B. -/
+def meshHopByteDecrypt {capBytes : Nat}
+    (kFlag : Bool) (kMeta : Fin 31 → Bool) (kBody : Fin (8 * capBytes) → Bool)
+    (ct : MeshCell (8 * capBytes)) : Option (MeshBytePayload capBytes) :=
+  let isReal := xor ct.flagBit kFlag
+  if !isReal then
+    none
+  else
+    let metaVal := decodeNatBits (fun i => xor (ct.metaBits i) (kMeta i))
+    let nh := metaVal % 2 ^ 7
+    let tVal := (metaVal / 2 ^ 7) % 2 ^ 4
+    let mBytes := Nat.min ((metaVal / 2 ^ 11) % 2 ^ 20) capBytes
+    have hmBytes : mBytes ≤ capBytes := Nat.min_le_right _ _
+    let recBits := List.ofFn (fun j : Fin (8 * mBytes) =>
+      xor (ct.bodyBits ⟨j.val, by omega⟩) (kBody ⟨j.val, by omega⟩))
+    some {
+      nextHopId := nh
+      hNext     := Nat.mod_lt _ (by decide)
+      ttl       := tVal
+      hTtl      := Nat.mod_lt _ (by decide)
+      msgBytes  := mBytes
+      hBytes    := hmBytes
+      bodyBits  := ⟨recBits, by rw [List.length_ofFn]; omega⟩
+      hBitLen   := by rw [List.length_ofFn]
+    }
+
+private theorem mesh_hop_byte_roundtrip_aux {h capBytes : Nat} (hh : 2 ^ 31 ≤ 2 ^ h) (hcap : capBytes < 2 ^ 20)
+    (kMeta : Fin h → Bool) (kBody : Fin (8 * capBytes) → Bool) (rBody : Fin (8 * capBytes) → Bool)
+    (p : MeshBytePayload capBytes) :
+    let mNat := encodeMeshMeta31 p.nextHopId p.ttl p.msgBytes
+    let metaVal := decodeNatBits (fun i : Fin h => xor (xor (encodeNatBits h mNat i) (kMeta i)) (kMeta i))
+    let mBytes := Nat.min ((metaVal / 2 ^ 11) % 2 ^ 20) capBytes
+    let recBits := List.ofFn (fun j : Fin (8 * mBytes) =>
+      let jFin : Fin (8 * capBytes) := ⟨j.val, Nat.lt_of_lt_of_le j.isLt (Nat.mul_le_mul_left 8 (Nat.min_le_right _ capBytes))⟩
+      xor (if hi : j.val < p.bodyBits.bits.length then
+              xor (p.bodyBits.bits[j.val]'hi) (kBody jFin)
+            else rBody jFin)
+          (kBody jFin))
+    ({ nextHopId := metaVal % 2 ^ 7
+       hNext     := Nat.mod_lt _ (by decide)
+       ttl       := (metaVal / 2 ^ 7) % 2 ^ 4
+       hTtl      := Nat.mod_lt _ (by decide)
+       msgBytes  := mBytes
+       hBytes    := Nat.min_le_right _ _
+       bodyBits  := ⟨recBits, by rw [List.length_ofFn]; exact Nat.mul_le_mul_left 8 (Nat.min_le_right _ capBytes)⟩
+       hBitLen   := by rw [List.length_ofFn] } : MeshBytePayload capBytes) = p := by
+  dsimp only
+  let mNat := encodeMeshMeta31 p.nextHopId p.ttl p.msgBytes
+  have hN := p.hNext
+  have hT := p.hTtl
+  have hB := p.hBytes
+  have hmeta_lt : mNat < 2 ^ h := by
+    have h31 : mNat < 2 ^ 31 := by dsimp only [mNat]; unfold encodeMeshMeta31; omega
+    omega
+  have hxor : (fun i : Fin h => xor (xor (encodeNatBits h mNat i) (kMeta i)) (kMeta i)) =
+      encodeNatBits h mNat := by
+    funext i; cases encodeNatBits h mNat i <;> cases kMeta i <;> rfl
+  have hdec : decodeNatBits (fun i : Fin h => xor (xor (encodeNatBits h mNat i) (kMeta i)) (kMeta i)) = mNat := by
+    rw [hxor]; exact decode_encode_natBits h mNat hmeta_lt
+  have hnh : mNat % 2 ^ 7 = p.nextHopId := by dsimp only [mNat]; unfold encodeMeshMeta31; omega
+  have httl : (mNat / 2 ^ 7) % 2 ^ 4 = p.ttl := by dsimp only [mNat]; unfold encodeMeshMeta31; omega
+  have hlen : (mNat / 2 ^ 11) % 2 ^ 20 = p.msgBytes := by dsimp only [mNat]; unfold encodeMeshMeta31; omega
+  have hmin : Nat.min p.msgBytes capBytes = p.msgBytes := Nat.min_eq_left hB
+  apply MeshBytePayload.ext
+  · dsimp only; rw [hdec, hnh]
+  · dsimp only; rw [hdec, httl]
+  · dsimp only; rw [hdec, hlen, hmin]
+  · dsimp only
+    apply MsgLe.ext
+    apply List.ext_getElem
+    · rw [List.length_ofFn, hdec, hlen, hmin, p.hBitLen]
+    · intro idx hi1 hi2
+      rw [List.getElem_ofFn]
+      simp only [hi2, ↓reduceDIte]
+      have hidx : idx < 8 * capBytes := Nat.lt_of_lt_of_le hi2 p.bodyBits.hlen
+      cases p.bodyBits.bits[idx]'hi2 <;> cases kBody ⟨idx, hidx⟩ <;> rfl
+
+/--
+  **EXACT BYTE-GRANULAR 1 MiB PER-HOP LOSSLESS RECOVERY (`mesh_hop_byte_roundtrip`)**:
+  For ANY byte capacity `capBytes < 2^20` (up to `1,048,575` B, matching `QKD_V3_MESH_MAX_CAP_BYTES`
+  in `verified_qkd_v3.h`), byte-granular `meshHopByteEncrypt` / `meshHopByteDecrypt` recovers every
+  routing field and payload bit losslessly!
+-/
+theorem mesh_hop_byte_roundtrip {capBytes : Nat} (hcap : capBytes < 2 ^ 20)
+    (kFlag : Bool) (kMeta : Fin 31 → Bool) (kBody : Fin (8 * capBytes) → Bool)
+    (rMeta : Fin 31 → Bool) (rBody : Fin (8 * capBytes) → Bool)
+    (x : Option (MeshBytePayload capBytes)) :
+    meshHopByteDecrypt kFlag kMeta kBody
+      (meshHopByteEncrypt kFlag kMeta kBody rMeta rBody x) = x := by
+  cases x with
+  | none =>
+    unfold meshHopByteDecrypt meshHopByteEncrypt
+    dsimp only; simp
+  | some p =>
+    unfold meshHopByteDecrypt meshHopByteEncrypt
+    dsimp only
+    have hx : xor (xor true kFlag) kFlag = true := by cases kFlag <;> rfl
+    simp only [hx, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+    exact congrArg some (mesh_hop_byte_roundtrip_aux (h := 31) (Nat.le_refl _) hcap kMeta kBody rBody p)
 
 /-! ### Part 2: Global Multi-Link & Multi-Epoch Passive Adversary Indistinguishability -/
 
@@ -614,6 +759,97 @@ theorem mesh_multi_epoch_global_indistinguishability {B : Nat} (T m : Nat)
   have hper : sumFinQ T (fun t => tvDist (meshEpochWireDist m (K t) (X₁ t)) (meshEpochWireDist m (K t) (X₂ t))) ≤
       sumFinQ T (fun _ => (2 : Q) * sumFinQ m epsPA) :=
     sumFinQ_le _ _ (fun t => mesh_global_wire_indistinguishability m (K t) epsPA (hkeys t) (X₁ t) (X₂ t))
+  rw [sumFinQ_const] at hper
+  exact Q.le_trans hsub hper
+
+/-- Joint wire + MAC-tag distribution on a single directed link (`(32 + B)`-bit wire || `tMac`-bit tag).
+    (`prodBitDist A B : BitDist (nB + nA)`, so `prodBitDist TagD WireD : BitDist ((32 + B) + tMac)`.) -/
+def meshAuthLinkDist {B tMac : Nat}
+    (K : BitDist (32 + B)) (TagD : BitDist tMac) (x : Option (MeshPayload B)) :
+    BitDist ((32 + B) + tMac) :=
+  prodBitDist TagD (meshLinkWireDist K x)
+
+/-- Joint wire + MAC-tag distribution across ALL `m` directed links and ALL `T` epochs. -/
+def meshMultiEpochAuthWireDist {B tMac : Nat} (T m : Nat)
+    (K : Fin T → Fin m → BitDist (32 + B))
+    (TagD : Fin T → Fin m → BitDist tMac)
+    (X : Fin T → Fin m → Option (MeshPayload B)) : BitDist ((((32 + B) + tMac) * m) * T) :=
+  meshJointDist T (fun t => meshJointDist m (fun e => meshAuthLinkDist (K t e) (TagD t e) (X t e)))
+
+private theorem sumFinQ_mul_left (c : Q) :
+    ∀ (n : Nat) (f : Fin n → Q), sumFinQ n (fun e => c * f e) = c * sumFinQ n f
+  | 0, _ => by simp [sumFinQ, Q.mul_zero]
+  | n + 1, f => by
+    unfold sumFinQ
+    rw [sumFinQ_mul_left c n (fun i => f ⟨i.val, by omega⟩), Q.left_distrib]
+
+/--
+  **GLOBAL MULTI-LINK + MULTI-EPOCH INDISTINGUISHABILITY INCLUDING MAC TAGS
+  (`mesh_global_wire_with_mac_indistinguishability`)**:
+  Models a global passive wire adversary observing BOTH every `(32 + B)`-bit ciphertext frame
+  AND every `tMac`-bit authentication tag (e.g., `tMac = 127` for Mersenne-127 Poly-MAC, where
+  each independent per-slot additive pad makes the tag within `ε_tag(e) = ε_pad(e) + 2^-127` of
+  uniform over `{0,1}^127`, or exact `ε_pad(e)` for XOR pads) across ALL `m` directed links
+  and ALL `T` pre-allocated epochs:
+      `Δ_TV(AuthMeshWire(X₁), AuthMeshWire(X₂)) ≤ 2 · T · ∑_{e=0}^{m-1} (ε_PA(e) + ε_tag(e))`!
+-/
+theorem mesh_global_wire_with_mac_indistinguishability {B tMac : Nat} (T m : Nat)
+    (K : Fin T → Fin m → BitDist (32 + B)) (epsPA : Fin m → Q)
+    (hkeys : ∀ t e, tvDist (K t e) (uniformDist (32 + B)) ≤ epsPA e)
+    (Tag₁ Tag₂ : Fin T → Fin m → BitDist tMac) (epsTag : Fin m → Q)
+    (htag1 : ∀ t e, tvDist (Tag₁ t e) (uniformDist tMac) ≤ epsTag e)
+    (htag2 : ∀ t e, tvDist (Tag₂ t e) (uniformDist tMac) ≤ epsTag e)
+    (X₁ X₂ : Fin T → Fin m → Option (MeshPayload B)) :
+    tvDist (meshMultiEpochAuthWireDist T m K Tag₁ X₁)
+           (meshMultiEpochAuthWireDist T m K Tag₂ X₂) ≤
+      Q.ofNat T * ((2 : Q) * sumFinQ m (fun e => epsPA e + epsTag e)) := by
+  have hlink : ∀ (t : Fin T) (e : Fin m),
+      tvDist (meshAuthLinkDist (K t e) (Tag₁ t e) (X₁ t e))
+             (meshAuthLinkDist (K t e) (Tag₂ t e) (X₂ t e)) ≤
+        (2 : Q) * (epsPA e + epsTag e) := by
+    intro t e
+    let U_w := uniformDist (32 + B)
+    let U_t := uniformDist tMac
+    have hclose : ∀ (TagD : BitDist tMac) (x : Option (MeshPayload B)),
+        tvDist TagD U_t ≤ epsTag e →
+        tvDist (meshAuthLinkDist (K t e) TagD x) (prodBitDist U_t U_w) ≤ epsPA e + epsTag e := by
+      intro TagD x htd
+      unfold meshAuthLinkDist
+      have htri := tvDist_triangle
+        (prodBitDist TagD (meshLinkWireDist (K t e) x))
+        (prodBitDist TagD U_w)
+        (prodBitDist U_t U_w)
+      rw [tvDist_prodBitDist_left_indep, tvDist_prodBitDist_right_indep] at htri
+      have hw := meshLinkWireDist_close_to_uniform (K t e) (epsPA e) (hkeys t e) x
+      exact Q.le_trans htri (Q.add_le_add hw htd)
+    have h1 := hclose (Tag₁ t e) (X₁ t e) (htag1 t e)
+    have h2 : tvDist (prodBitDist U_t U_w) (meshAuthLinkDist (K t e) (Tag₂ t e) (X₂ t e)) ≤
+        epsPA e + epsTag e := by
+      rw [tvDist_symm]; exact hclose (Tag₂ t e) (X₂ t e) (htag2 t e)
+    have htri := tvDist_triangle
+      (meshAuthLinkDist (K t e) (Tag₁ t e) (X₁ t e))
+      (prodBitDist U_t U_w)
+      (meshAuthLinkDist (K t e) (Tag₂ t e) (X₂ t e))
+    have htwo : (epsPA e + epsTag e) + (epsPA e + epsTag e) = (2 : Q) * (epsPA e + epsTag e) := by
+      have h2eq : (2 : Q) = 1 + 1 := by decide
+      rw [h2eq, Q.right_distrib, Q.one_mul]
+    exact Q.le_trans htri (htwo ▸ Q.add_le_add h1 h2)
+  have hepoch : ∀ t : Fin T,
+      tvDist (meshJointDist m (fun e => meshAuthLinkDist (K t e) (Tag₁ t e) (X₁ t e)))
+             (meshJointDist m (fun e => meshAuthLinkDist (K t e) (Tag₂ t e) (X₂ t e))) ≤
+        (2 : Q) * sumFinQ m (fun e => epsPA e + epsTag e) := by
+    intro t
+    have hs := tvDist_meshJointDist_le m
+      (fun e => meshAuthLinkDist (K t e) (Tag₁ t e) (X₁ t e))
+      (fun e => meshAuthLinkDist (K t e) (Tag₂ t e) (X₂ t e))
+    have hb := sumFinQ_le _ _ (fun e => hlink t e)
+    rw [sumFinQ_mul_left (2 : Q) m (fun e => epsPA e + epsTag e)] at hb
+    exact Q.le_trans hs hb
+  unfold meshMultiEpochAuthWireDist
+  have hsub := tvDist_meshJointDist_le T
+    (fun t => meshJointDist m (fun e => meshAuthLinkDist (K t e) (Tag₁ t e) (X₁ t e)))
+    (fun t => meshJointDist m (fun e => meshAuthLinkDist (K t e) (Tag₂ t e) (X₂ t e)))
+  have hper := sumFinQ_le _ _ hepoch
   rw [sumFinQ_const] at hper
   exact Q.le_trans hsub hper
 

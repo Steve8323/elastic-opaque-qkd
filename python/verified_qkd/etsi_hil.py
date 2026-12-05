@@ -28,6 +28,7 @@ import base64
 import datetime
 import ipaddress
 import json
+import os
 import ssl
 import threading
 import time
@@ -104,6 +105,8 @@ class EphemeralPKI:
 def _write_pem(path: Path, data: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
+    if path.suffix == ".key":
+        os.chmod(path, 0o600)
 
 
 def generate_ephemeral_mtls_pki(
@@ -326,6 +329,10 @@ class HILKeyStore:
         with self._lock:
             return len(self._available) * 8
 
+    def available_bytes(self) -> int:
+        with self._lock:
+            return len(self._available)
+
     def stored_key_count(self) -> int:
         with self._lock:
             return (len(self._available) * 8) // self.key_size_bits
@@ -350,17 +357,24 @@ class HILKeyStore:
         size_bits: int,
         peer_store: Optional["HILKeyStore"] = None,
     ) -> list[dict]:
-        if not isinstance(number, int) or number < 1 or number > self.max_key_per_request:
+        if isinstance(number, bool) or not isinstance(number, int) or number < 1 or number > self.max_key_per_request:
             raise ETSIBadRequestError(
                 400, f"Invalid number={number}; expected 1..{self.max_key_per_request}"
             )
-        if not isinstance(size_bits, int) or size_bits % 8 != 0 or size_bits < self.min_key_size or size_bits > self.max_key_size:
+        if (
+            isinstance(size_bits, bool)
+            or not isinstance(size_bits, int)
+            or size_bits % 8 != 0
+            or size_bits < self.min_key_size
+            or size_bits > self.max_key_size
+        ):
             raise ETSIBadRequestError(
                 400,
                 f"Invalid size={size_bits}; must be multiple of 8 in [{self.min_key_size}, {self.max_key_size}]",
             )
         n_bytes = size_bits // 8
         total_bytes = number * n_bytes
+        to_register: list[tuple[str, bytes]] = []
         with self._lock:
             if len(self._available) < total_bytes:
                 self.exhaustion_503_count += 1
@@ -378,10 +392,14 @@ class HILKeyStore:
                 del self._available[:n_bytes]
                 kid = str(uuid.uuid4())
                 if peer_store is not None:
-                    peer_store.register_dec_key(kid, raw)
+                    to_register.append((kid, raw))
                 keys_out.append({"key_ID": kid, "key": base64.b64encode(raw).decode("ascii")})
             self.total_issued_enc_bits += total_bytes * 8
-            return keys_out
+        # Register on peer outside self._lock to prevent AB-BA lock-order deadlock
+        if peer_store is not None:
+            for kid, raw in to_register:
+                peer_store.register_dec_key(kid, raw)
+        return keys_out
 
     def register_dec_key(self, key_id: str, raw_key: bytes) -> None:
         with self._lock:
@@ -390,8 +408,10 @@ class HILKeyStore:
     def pop_dec_keys(self, key_ids: list[str]) -> list[dict]:
         if not key_ids or len(key_ids) > self.max_key_per_request:
             raise ETSIBadRequestError(400, f"key_IDs must contain 1..{self.max_key_per_request} items")
+        if len(set(key_ids)) != len(key_ids):
+            raise ETSIBadRequestError(400, "Duplicate key_ID in request; atomic zeroization aborted")
         with self._lock:
-            # Atomic check: all requested key_IDs must exist before popping any!
+            # Atomic check: all requested unique key_IDs must exist before popping any!
             for kid in key_ids:
                 if kid not in self._issued_for_dec:
                     raise ETSIBadRequestError(400, f"Key ID not found or already zeroized: {kid}")
@@ -429,28 +449,32 @@ def _extract_peer_cn(ssl_sock: ssl.SSLSocket) -> Optional[str]:
 
 
 class _MTLSThreadingHTTPServer(ThreadingHTTPServer):
-    """ThreadingHTTPServer that completes mTLS handshakes safely per connection."""
+    """ThreadingHTTPServer that completes mTLS handshakes inside worker threads with a timeout."""
 
     allow_reuse_address = True
     daemon_threads = True
+    MAX_BODY_BYTES = 4 * 1024 * 1024  # 4 MiB JSON body cap
+    HANDSHAKE_TIMEOUT_S = 5.0
 
     def __init__(self, server_address, handler_cls, ssl_ctx: ssl.SSLContext):
         self.ssl_ctx = ssl_ctx
         self.tls_handshake_rejections: int = 0
+        self._tls_lock = threading.Lock()
         super().__init__(server_address, handler_cls)
 
-    def get_request(self):
-        newsock, addr = self.socket.accept()
+    def process_request_thread(self, request, client_address) -> None:
         try:
-            tls_sock = self.ssl_ctx.wrap_socket(newsock, server_side=True)
-            return tls_sock, addr
+            request.settimeout(self.HANDSHAKE_TIMEOUT_S)
+            tls_sock = self.ssl_ctx.wrap_socket(request, server_side=True)
         except (ssl.SSLError, OSError):
-            self.tls_handshake_rejections += 1
+            with self._tls_lock:
+                self.tls_handshake_rejections += 1
             try:
-                newsock.close()
+                request.close()
             except OSError:
                 pass
-            raise
+            return
+        super().process_request_thread(tls_sock, client_address)
 
     def handle_error(self, request, client_address) -> None:
         # Silently swallow expected TLS handshake rejections from untrusted clients
@@ -550,6 +574,11 @@ class MTLSETSIKMEServer:
 
                 try:
                     length = int(self.headers.get("Content-Length", "0"))
+                    if length < 0 or length > _MTLSThreadingHTTPServer.MAX_BODY_BYTES:
+                        raise ETSIBadRequestError(
+                            400,
+                            f"Invalid Content-Length={length} (must be in [0, {_MTLSThreadingHTTPServer.MAX_BODY_BYTES}])",
+                        )
                     raw_body = self.rfile.read(length) if length > 0 else b"{}"
                     data = json.loads(raw_body.decode("utf-8"))
                     if not isinstance(data, dict):
@@ -640,6 +669,7 @@ class MTLSETSIKMEClient:
         self._ssl_ctx = ctx
         self._opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=ctx))
         self.backpressure_503_events: int = 0
+        self._bp_lock = threading.Lock()
 
     def _request_json(self, method: str, path: str, body: Optional[dict] = None) -> dict:
         url = f"{self.base_url}{path}"
@@ -662,7 +692,8 @@ class MTLSETSIKMEClient:
             if e.code == 403:
                 raise ETSIForbiddenError(403, msg) from e
             if e.code == 503:
-                self.backpressure_503_events += 1
+                with self._bp_lock:
+                    self.backpressure_503_events += 1
                 raise ETSIKeyExhaustedError(503, msg) from e
             raise ETSIHILError(e.code, msg) from e
 

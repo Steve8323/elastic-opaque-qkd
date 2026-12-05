@@ -607,3 +607,63 @@ def test_arm64_disassembly_zero_secret_branches_and_zero_divisions():
         divs = [l for l in block.splitlines() if re.search(r"\t(udiv|sdiv)\b", l)]
         assert len(branches) <= 4, f"Unexpected secret branches in {sym}: {branches}"
         assert len(divs) == 0, f"Unexpected division instruction in {sym}: {divs}"
+
+
+def test_c2_cap_clamping_and_m6_nonboolean_is_real_normalization():
+    """Adversarial regression tests for C2 (cap_bytes > 20-bit max) and M6 (even nonzero is_real)."""
+    v3 = load_v3_lib()
+    ur = int_to_u128(0x13579BDF2468ACE1123456789ABCDEF)
+    upad = int_to_u128(0x0123456789ABCDEF0123456789ABCDEF)
+
+    # M6: is_real = 2 and is_real = 254 MUST normalize to REAL (1), never silently dropped as chaff!
+    cap = 64
+    msg = b"NONZERO_EVEN_IS_REAL_MUST_BE_REAL!"
+    msg_padded = msg + b"\x00" * (cap - len(msg))
+    k_hdr = b"\x11\x22\x33\x44"
+    k_body = bytes((i * 37) & 0xFF for i in range(cap))
+    qrng = bytes((i * 53 + 7) & 0xFF for i in range(cap + 4))
+    for weird_real in (2, 4, 128, 254):
+        wire = ctypes.create_string_buffer(cap + 4)
+        tag = QkdU128(0, 0)
+        enc_bits = v3.qkd_v3_mesh_hop_encrypt_ct(
+            wire, ctypes.byref(tag), 1, 2, 3, 4,
+            msg_padded, len(msg), weird_real, 9, 5, cap, k_hdr, k_body, qrng, ur, upad
+        )
+        assert enc_bits == 32 + 8 * len(msg)
+        out_msg = ctypes.create_string_buffer(cap)
+        out_len, out_real, out_nh, out_ttl, out_cons = (
+            ctypes.c_uint32(), ctypes.c_uint8(), ctypes.c_uint8(), ctypes.c_uint8(), ctypes.c_size_t()
+        )
+        ok = v3.qkd_v3_mesh_hop_decrypt_ct(
+            out_msg, ctypes.byref(out_len), ctypes.byref(out_real),
+            ctypes.byref(out_nh), ctypes.byref(out_ttl), ctypes.byref(out_cons),
+            1, 2, 3, 4, wire.raw, tag, cap, k_hdr, k_body, ur, upad
+        )
+        assert ok == 1 and out_real.value == 1 and out_len.value == len(msg)
+        assert out_cons.value == enc_bits and out_msg.raw[:len(msg)] == msg
+
+    # C2: cap_bytes = 1,048,576 (1 << 20 > 0xFFFFF) MUST clamp safe_len to 0xFFFFF with zero TX/RX desync!
+    big_cap = 1 << 20
+    max_mesh = 0xFFFFF
+    big_msg = bytes((i & 0xFF) for i in range(big_cap))
+    big_kbody = bytes(((i * 13 + 3) & 0xFF) for i in range(big_cap))
+    big_qrng = bytes(((i * 29 + 5) & 0xFF) for i in range(big_cap + 4))
+    big_wire = ctypes.create_string_buffer(big_cap + 4)
+    big_tag = QkdU128(0, 0)
+    enc_cons = v3.qkd_v3_mesh_hop_encrypt_ct(
+        big_wire, ctypes.byref(big_tag), 5, 6, 7, 8,
+        big_msg, big_cap, 1, 3, 2, big_cap, k_hdr, big_kbody, big_qrng, ur, upad
+    )
+    assert enc_cons == 32 + 8 * max_mesh
+    big_out = ctypes.create_string_buffer(big_cap)
+    rlen, rreal, rnh, rttl, dec_cons = (
+        ctypes.c_uint32(), ctypes.c_uint8(), ctypes.c_uint8(), ctypes.c_uint8(), ctypes.c_size_t()
+    )
+    ok_big = v3.qkd_v3_mesh_hop_decrypt_ct(
+        big_out, ctypes.byref(rlen), ctypes.byref(rreal), ctypes.byref(rnh),
+        ctypes.byref(rttl), ctypes.byref(dec_cons),
+        5, 6, 7, 8, big_wire.raw, big_tag, big_cap, k_hdr, big_kbody, ur, upad
+    )
+    assert ok_big == 1 and rreal.value == 1 and rlen.value == max_mesh
+    assert dec_cons.value == enc_cons
+    assert big_out.raw[:max_mesh] == big_msg[:max_mesh]

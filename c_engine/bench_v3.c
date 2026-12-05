@@ -330,6 +330,84 @@ static void dudect_mesh_hop_audit(uint32_t cap_bytes, size_t samples, size_t bat
     free(wire); free(qkd_body); free(qrng);
 }
 
+static void dudect_mesh_decrypt_tag_audit(uint32_t cap_bytes, size_t samples, size_t batch) {
+    uint64_t rng = 0xDEADBEEF20261205ULL ^ cap_bytes;
+    uint8_t *msg_real = (uint8_t *)calloc(cap_bytes, 1);
+    uint8_t *out_msg  = (uint8_t *)calloc(cap_bytes, 1);
+    uint8_t *wire     = (uint8_t *)calloc(cap_bytes + 4, 1);
+    uint8_t *qkd_body = (uint8_t *)calloc(cap_bytes, 1);
+    uint8_t *qrng     = (uint8_t *)calloc(cap_bytes + 4, 1);
+    uint8_t qkd_hdr[4] = {0x33, 0xCC, 0x77, 0xAA};
+    for (size_t i = 0; i < cap_bytes; ++i) {
+        msg_real[i] = (uint8_t)(xorshift64(&rng) & 0xFF);
+        qkd_body[i] = (uint8_t)(xorshift64(&rng) & 0xFF);
+    }
+    for (size_t i = 0; i < cap_bytes + 4; ++i) qrng[i] = (uint8_t)(xorshift64(&rng) & 0xFF);
+    qkd_v3_u128_t r127   = {0x13579BDF2468ACE1ULL, 0x2468ACE113579BDFULL & 0x7FFFFFFFFFFFFFFFULL};
+    qkd_v3_u128_t pad127 = {0xFEDCBA9876543210ULL, 0x1122334455667788ULL & 0x7FFFFFFFFFFFFFFFULL};
+    qkd_v3_u128_t valid_tag = {0, 0};
+    qkd_v3_mesh_hop_encrypt_ct(
+        wire, &valid_tag, 9, 77, 2, 123, msg_real, cap_bytes / 2, 1, 11, 4, cap_bytes,
+        qkd_hdr, qkd_body, qrng, r127, pad127
+    );
+    qkd_v3_u128_t bad_tag = {valid_tag.lo ^ 1ULL, valid_tag.hi};
+
+    double *t_ok  = (double *)malloc(samples * sizeof(double));
+    double *t_bad = (double *)malloc(samples * sizeof(double));
+    size_t n_ok = 0, n_bad = 0;
+    volatile uint64_t guard = 0;
+
+    for (size_t s = 0; s < samples * 2; ++s) {
+        int cls = (int)(xorshift64(&rng) & 1ULL);
+        if (cls == 0 && n_ok >= samples) cls = 1;
+        if (cls == 1 && n_bad >= samples) cls = 0;
+        qkd_v3_u128_t use_tag = (cls == 0) ? valid_tag : bad_tag;
+
+        uint64_t t0 = now_ns();
+        for (size_t b = 0; b < batch; ++b) {
+            uint32_t rlen = 0;
+            uint8_t rreal = 0, rnh = 0, rttl = 0;
+            size_t dec_bits = 0;
+            int ok = qkd_v3_mesh_hop_decrypt_ct(
+                out_msg, &rlen, &rreal, &rnh, &rttl, &dec_bits,
+                9, 77, 2, 123, wire, use_tag, cap_bytes, qkd_hdr, qkd_body, r127, pad127
+            );
+            guard ^= (uint64_t)ok ^ dec_bits ^ rlen;
+        }
+        uint64_t t1 = now_ns();
+        double dt = (double)(t1 - t0) / (double)batch;
+        if (cls == 0) t_ok[n_ok++] = dt;
+        else t_bad[n_bad++] = dt;
+    }
+
+    size_t drop = samples / 20;
+    double m1 = 0, m2 = 0, v1 = 0, v2 = 0;
+    size_t cnt = samples - drop;
+    for (size_t i = drop; i < samples; ++i) { m1 += t_ok[i]; m2 += t_bad[i]; }
+    m1 /= (double)cnt; m2 /= (double)cnt;
+    for (size_t i = drop; i < samples; ++i) {
+        double d1 = t_ok[i] - m1, d2 = t_bad[i] - m2;
+        v1 += d1 * d1; v2 += d2 * d2;
+    }
+    v1 /= (double)(cnt - 1); v2 /= (double)(cnt - 1);
+    double welch_t = (m1 - m2) / sqrt(v1 / (double)cnt + v2 / (double)cnt + 1e-18);
+    double diff_pct = fabs(m1 - m2) / ((m1 + m2) * 0.5) * 100.0;
+
+    printf("  \"dudect_v3_mesh_decrypt_tag_ok_vs_bad_%ub\": {\n", cap_bytes);
+    printf("    \"samples_per_class\": %zu,\n", cnt);
+    printf("    \"frames_per_class\": %zu,\n", cnt * batch);
+    printf("    \"mean_valid_tag_ns\": %.2f,\n", m1);
+    printf("    \"mean_invalid_tag_ns\": %.2f,\n", m2);
+    printf("    \"diff_pct\": %.3f,\n", diff_pct);
+    printf("    \"welch_t_stat\": %.3f,\n", welch_t);
+    printf("    \"passed_abs_t_lt_4_5\": %s,\n", fabs(welch_t) < 4.5 ? "true" : "false");
+    printf("    \"guard\": %llu\n", (unsigned long long)(guard & 0ULL));
+    printf("  }");
+
+    free(t_ok); free(t_bad);
+    free(msg_real); free(out_msg); free(wire); free(qkd_body); free(qrng);
+}
+
 int main(void) {
     int kernels_ok = verify_generated_kernels();
     printf("{\n");
@@ -342,6 +420,8 @@ int main(void) {
     benchmark_size(65536, 4000);  printf("\n");
     printf("  ],\n");
     dudect_mesh_hop_audit(4096, 4000, 40);
+    printf(",\n");
+    dudect_mesh_decrypt_tag_audit(4096, 4000, 40);
     printf("\n}\n");
     return kernels_ok ? 0 : 1;
 }

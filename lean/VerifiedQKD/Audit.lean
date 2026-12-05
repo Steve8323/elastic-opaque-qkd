@@ -183,9 +183,11 @@ import VerifiedQKD.MeshOpaque
 #print axioms VerifiedQKD.MeshOpaque.decode_encode_meshHeader
 #print axioms VerifiedQKD.MeshOpaque.encode_decode_meshHeader
 #print axioms VerifiedQKD.MeshOpaque.mesh_hop_roundtrip
+#print axioms VerifiedQKD.MeshOpaque.mesh_hop_byte_roundtrip
 #print axioms VerifiedQKD.MeshOpaque.mesh_global_wire_indistinguishability
 #print axioms VerifiedQKD.MeshOpaque.mesh_global_wire_exact_indistinguishability
 #print axioms VerifiedQKD.MeshOpaque.mesh_multi_epoch_global_indistinguishability
+#print axioms VerifiedQKD.MeshOpaque.mesh_global_wire_with_mac_indistinguishability
 #print axioms VerifiedQKD.MeshOpaque.mesh_deterministic_cut_lower_bound
 #print axioms VerifiedQKD.MeshOpaque.mesh_elastic_cut_cost
 #print axioms VerifiedQKD.MeshOpaque.mesh_cut_elastic_kraft_converse

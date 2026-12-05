@@ -10,6 +10,10 @@
 #include "verified_generated_m127.h"
 #include <string.h>
 
+#if defined(__BYTE_ORDER__) && defined(__ORDER_LITTLE_ENDIAN__) && (__BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__)
+#error "verified_qkd_v3.c requires a little-endian host for 120-bit/64-bit little-endian wire loads"
+#endif
+
 /* ============================================================================
  * 1. Struct <-> __uint128_t Conversion Helpers & Direct Generated-Kernel Exports
  * ============================================================================ */
@@ -99,7 +103,7 @@ static inline __uint128_t v3_horner4_m127_body_bytes120(
     __uint128_t r
 ) {
     __uint128_t body_eval = 0;
-    size_t k = (len_bytes + 14) / 15;
+    size_t k = (len_bytes == 0) ? 0 : (1 + (len_bytes - 1) / 15);
     if (k > 0) {
         __uint128_t r2 = qkd_gen_m127_mul(r, r);
         __uint128_t r3 = qkd_gen_m127_mul(r, r2);
@@ -309,10 +313,15 @@ size_t qkd_v3_elastic_encrypt_ct(
     qkd_v3_u128_t poly_r,
     qkd_v3_u128_t poly_pad
 ) {
-    uint64_t real_bit = (uint64_t)(is_real & 1U);
+    /* Normalize arbitrary nonzero uint8_t is_real -> 1 in constant time (no even-nonzero trap!). */
+    uint64_t real_bit = 1ULL ^ qkd_gen_ct_eq_zero_u64((uint64_t)is_real);
     uint64_t real_mask64 = qkd_ct_mask_u64(real_bit);
-    uint64_t le_mask = qkd_ct_mask_u64(qkd_gen_ct_ge_u64((uint64_t)cap_bytes, (uint64_t)msg_len));
-    uint64_t safe_len = qkd_ct_select_u64(le_mask, (uint64_t)msg_len, (uint64_t)cap_bytes);
+    /* Clamp max encodable length to min(cap_bytes, 23-bit header max) so TX/RX cursors never desync! */
+    uint64_t max_len = (cap_bytes <= QKD_V3_ELASTIC_MAX_CAP_BYTES)
+                           ? (uint64_t)cap_bytes
+                           : (uint64_t)QKD_V3_ELASTIC_MAX_CAP_BYTES;
+    uint64_t le_mask = qkd_ct_mask_u64(qkd_gen_ct_ge_u64(max_len, (uint64_t)msg_len));
+    uint64_t safe_len = qkd_ct_select_u64(le_mask, (uint64_t)msg_len, max_len);
 
     uint64_t hdr_plain = real_bit | ((safe_len & 0x7FFFFFULL) << 1);
     uint64_t k_hdr = (uint64_t)qkd_hdr_key[0] | ((uint64_t)qkd_hdr_key[1] << 8) | ((uint64_t)qkd_hdr_key[2] << 16);
@@ -404,10 +413,15 @@ size_t qkd_v3_mesh_hop_encrypt_ct(
     qkd_v3_u128_t poly_r,
     qkd_v3_u128_t poly_pad
 ) {
-    uint64_t real_bit = (uint64_t)(is_real & 1U);
+    /* Normalize arbitrary nonzero uint8_t is_real -> 1 in constant time (no even-nonzero trap!). */
+    uint64_t real_bit = 1ULL ^ qkd_gen_ct_eq_zero_u64((uint64_t)is_real);
     uint64_t real_mask64 = qkd_ct_mask_u64(real_bit);
-    uint64_t le_mask = qkd_ct_mask_u64(qkd_gen_ct_ge_u64((uint64_t)cap_bytes, (uint64_t)msg_len));
-    uint64_t safe_len = qkd_ct_select_u64(le_mask, (uint64_t)msg_len, (uint64_t)cap_bytes);
+    /* Clamp max encodable length to min(cap_bytes, 20-bit mesh header max) so TX/RX cursors never desync! */
+    uint64_t max_len = (cap_bytes <= QKD_V3_MESH_MAX_CAP_BYTES)
+                           ? (uint64_t)cap_bytes
+                           : (uint64_t)QKD_V3_MESH_MAX_CAP_BYTES;
+    uint64_t le_mask = qkd_ct_mask_u64(qkd_gen_ct_ge_u64(max_len, (uint64_t)msg_len));
+    uint64_t safe_len = qkd_ct_select_u64(le_mask, (uint64_t)msg_len, max_len);
 
     uint64_t k_hdr = (uint64_t)qkd_hdr_key[0]
                    | ((uint64_t)qkd_hdr_key[1] << 8)

@@ -15,11 +15,16 @@
 extern "C" {
 #endif
 
-/* Binary-compatible 128-bit field element struct (hi < 2^63 for canonical elements mod 2^127-1). */
+/* Binary-compatible 128-bit field element struct (canonical elements satisfy value < 2^127 - 1,
+ * i.e. hi < 2^63 and NOT (hi == 0x7FFFFFFFFFFFFFFF && lo == 0xFFFFFFFFFFFFFFFF)). */
 typedef struct {
     uint64_t lo;
     uint64_t hi;
 } qkd_v3_u128_t;
+
+/* Maximum wire payload capacities representable in the 23-bit v2 / 20-bit v3 mesh headers. */
+#define QKD_V3_ELASTIC_MAX_CAP_BYTES 0x7FFFFFU  /* 8,388,607 B (23-bit header length) */
+#define QKD_V3_MESH_MAX_CAP_BYTES    0xFFFFFU   /* 1,048,575 B (20-bit mesh header length) */
 
 /* ============================================================================
  * 1. Direct Exports of Lean-Generated Constant-Time Kernels

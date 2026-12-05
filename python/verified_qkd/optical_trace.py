@@ -371,6 +371,10 @@ class KeyReservoirState:
     """
     Bounded constant-rate QKD key reservoir tracking physical key minting vs. consumption
     on a single directed QKD link. Supports overflow zeroization and starvation counting.
+
+    Physics model scope note: uses Lim et al. (PRA 89, 022307, 2014) Eqs. (1)-(6) finite-size
+    3-intensity decoy-state BB84 bounds without single-pixel detector dead-time saturation
+    (assumes multi-pixel SNSPDs at short spans) or InGaAs afterpulsing `p_ap`.
     """
 
     edge_id: int
@@ -381,7 +385,6 @@ class KeyReservoirState:
     total_consumed_bits: float = 0.0
     total_overflow_zeroized_bits: float = 0.0
     starvation_epochs: int = 0
-    _fractional_acc: float = 0.0
 
     def tick_mint(self, dt_seconds: float) -> int:
         """Advance physical QKD minting by `dt_seconds`; returns whole minted bits added."""
@@ -395,9 +398,13 @@ class KeyReservoirState:
         self.available_bits = new_level
         return added
 
+    def can_consume(self, bits_needed: int) -> bool:
+        """Non-mutating check whether `bits_needed` QKD bits are currently available."""
+        return self.available_bits + 1e-9 >= bits_needed
+
     def try_consume(self, bits_needed: int) -> bool:
         """Attempt to withdraw `bits_needed` QKD bits; records starvation if insufficient."""
-        if self.available_bits + 1e-9 < bits_needed:
+        if not self.can_consume(bits_needed):
             self.starvation_epochs += 1
             return False
         self.available_bits = max(0.0, self.available_bits - bits_needed)

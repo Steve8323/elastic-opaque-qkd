@@ -1,13 +1,22 @@
 """
-ElasticMesh-QKD: Live Multi-Hop Anonymous QKD Mesh Engine over Real Asyncio TCP Sockets,
-Mutual-TLS ETSI GS QKD 014 KMEs, Physics-Calibrated Lim et al. (2014) Optical Links,
-and Lean-Verified Constant-Time C11 Kernel (`c_engine/libverified_qkd_v3.dylib`).
+ElasticMesh-QKD: Live Multi-Hop Traffic-Hiding Trusted-Node QKD Mesh Engine over Real Asyncio
+TCP Sockets, Mutual-TLS ETSI GS QKD 014 KMEs, Physics-Calibrated Lim et al. (2014) Optical
+Links, and Lean-Verified Constant-Time C11 Kernel (`c_engine/libverified_qkd_v3.dylib`).
+
+Threat Model (Standard ETSI Trusted-Node QKD Mesh):
+  - Defends against a **global external passive + active network adversary** simultaneously
+    observing and tampering with ALL directed optical/classical fiber links in the mesh
+    (zero link-rate, payload-length, activity, or cross-link flow-correlation leakage).
+  - Intermediate QKD relay nodes are **trusted nodes** (standard ETSI QKD network architecture):
+    they decrypt each hop cell to inspect the forwarding target (`next_hop_id`) and TTL, then
+    re-encrypt onto the next hop. Stack end-to-end OTP or onion encryption inside payloads if
+    untrusted-relay confidentiality or sender/receiver anonymity against relays is required.
 
 Wire & Cryptographic Contract (locked with `VerifiedQKD.VerifiedCodegen` & `MeshOpaque.lean`):
   - Fixed-size hop wire frame: `[4-byte LE header] || [cap_bytes body]` + `127-bit M127 Mesh-AAD tag`
   - 32-bit LE header:
       * bit  0      : `is_real`     (0 = CHAFF, 1 = REAL)
-      * bits 1..7   : `next_hop_id` (0..127; 0 = local final destination)
+      * bits 1..7   : `next_hop_id` (0..127; 0 = local final destination; forwarding target node ID in table-routed mode)
       * bits 8..11  : `ttl`         (0..15)
       * bits 12..31 : `msg_len`     (0..1,048,575 B)
   - Elastic key consumption per hop cell:
@@ -587,7 +596,9 @@ class EdgeMetrics:
     deterministic_starvation_epochs: int = 0
     elastic_final_reservoir_bits: float = 0.0
     deterministic_final_reservoir_bits: float = 0.0
-    etis014_503_backpressure_events: int = 0
+    reservoir_backpressure_events: int = 0
+    mtls_enc_refill_calls: int = 0
+    resync_discarded_bits: int = 0
     wire_bytes_sent_total: int = 0
     wire_frame_size_constant: bool = True
 
@@ -596,6 +607,8 @@ class EdgeMetrics:
 class _LiveLinkRuntime:
     spec: MeshEdgeSpec
     profile: OpticalLinkProfile
+    tx_sae: str
+    rx_sae: str
     master_store: HILKeyStore
     slave_store: HILKeyStore
     master_srv: MTLSETSIKMEServer
@@ -614,6 +627,7 @@ class _LiveLinkRuntime:
     tcp_port: int = 0
     rx_inbox: asyncio.Queue = field(default_factory=asyncio.Queue)
     slot_seq: int = 0
+    resync_epoch_offset: int = 0
     metrics: EdgeMetrics = field(init=False)
 
     def __post_init__(self) -> None:
@@ -685,12 +699,63 @@ async def run_live_mesh_session(
 
         links: dict[int, _LiveLinkRuntime] = {}
         try:
-            # 1. Spin up live mTLS ETSI-014 KMEs & fetch synchronized QKD slabs per directed edge
-            # Max key bits needed for this test session on one edge (for test slab provisioning):
+            # 1. Spin up live mTLS ETSI-014 KMEs & fetch synchronized QKD slabs per directed edge.
+            # Initial encryption slab is sized cleanly and dynamically refilled over live mTLS
+            # ETSI-014 (`_ensure_enc_key_bits`) whenever remaining cursor bits drop below one cell,
+            # so OTP keys are NEVER zero-padded even for arbitrarily heavy multi-epoch real traffic!
             pad_bytes_needed = max(64, ((n_epochs * 16 + 31) // 32) * 32)
-            enc_bytes_needed = max(512, min(16384, ((n_epochs * (4 + cap_bytes) + 31) // 32) * 32))
-            if enc_bytes_needed < 4 + cap_bytes + 64:
-                enc_bytes_needed = ((4 + cap_bytes + 95) // 32) * 32
+            init_enc_bytes = max(512, min(16384, ((4 + cap_bytes) * 2 + 63) // 64 * 64))
+            if init_enc_bytes < 4 + cap_bytes + 64:
+                init_enc_bytes = ((4 + cap_bytes + 95) // 32) * 32
+
+            def _fetch_mtls_slab(
+                m_store: HILKeyStore,
+                m_cli: MTLSETSIKMEClient,
+                s_cli: MTLSETSIKMEClient,
+                tx_sae: str,
+                rx_sae: str,
+                n_bytes: int,
+            ) -> tuple[bytes, bytes]:
+                tx_parts: list[bytes] = []
+                rx_parts: list[bytes] = []
+                rem = n_bytes
+                chunk_max = 16_384
+                while rem > 0:
+                    take = min(rem, chunk_max)
+                    # Top up emulated KME pool if test workload exceeds initial seed
+                    if m_store.available_bytes() < take:
+                        m_store.ingest_bytes(secrets.token_bytes(take))
+                    kid, tx_b = m_cli.get_enc_keys(rx_sae, number=1, size=take * 8)[0]
+                    _, rx_b = s_cli.get_dec_keys(tx_sae, [kid])[0]
+                    assert tx_b == rx_b
+                    tx_parts.append(tx_b)
+                    rx_parts.append(rx_b)
+                    rem -= take
+                return b"".join(tx_parts), b"".join(rx_parts)
+
+            def _ensure_enc_key_bits(rt: _LiveLinkRuntime, min_bits: int) -> None:
+                while rt.enc_cursor_tx.remaining_bits() < min_bits or rt.enc_cursor_rx.remaining_bits() < min_bits:
+                    chunk_bytes = max(4096, ((min_bits + 7) // 8 + 63) // 64 * 64)
+                    etx, erx = _fetch_mtls_slab(
+                        rt.master_store, rt.master_cli, rt.slave_cli, rt.tx_sae, rt.rx_sae, chunk_bytes
+                    )
+                    rt.enc_cursor_tx.append_slab(etx)
+                    rt.enc_cursor_rx.append_slab(erx)
+                    rt.metrics.mtls_enc_refill_calls += 1
+
+            def _hard_resync_disjoint_epoch(rt: _LiveLinkRuntime, min_bytes: int) -> None:
+                """Genuine blackout/auth-failure hard resync (`epoch_resync_disjoint_slices`):
+                discards the remaining unconsumed tail of the aborted epoch slab and fetches a
+                strictly disjoint fresh slab over live mTLS ETSI-014 — ZERO secret-cursor peeking!"""
+                rt.resync_epoch_offset += 1
+                rt.metrics.resync_discarded_bits += rt.enc_cursor_tx.remaining_bits()
+                slab_bytes = max(init_enc_bytes, ((min_bytes + 63) // 64) * 64)
+                etx, erx = _fetch_mtls_slab(
+                    rt.master_store, rt.master_cli, rt.slave_cli, rt.tx_sae, rt.rx_sae, slab_bytes
+                )
+                rt.enc_cursor_tx = BitKeyCursor(etx)
+                rt.enc_cursor_rx = BitKeyCursor(erx)
+                rt.metrics.mtls_enc_refill_calls += 1
 
             for e in topo.edges:
                 profile = OpticalLinkProfile(e.edge_id, e.src, e.dst, e.fiber_km, e.preset)
@@ -703,7 +768,7 @@ async def run_live_mesh_session(
                     local_sae_id=tx_sae,
                     peer_sae_id=rx_sae,
                     key_size_bits=256,
-                    max_key_size=max(16_384 * 8, enc_bytes_needed * 8 + 1024),
+                    max_key_size=max(16_384 * 8, pad_bytes_needed * 8 + 1024),
                 )
                 s_store = HILKeyStore(
                     kme_id=f"KME-E{e.edge_id}-RX",
@@ -711,11 +776,11 @@ async def run_live_mesh_session(
                     local_sae_id=rx_sae,
                     peer_sae_id=tx_sae,
                     key_size_bits=256,
-                    max_key_size=max(16_384 * 8, enc_bytes_needed * 8 + 1024),
+                    max_key_size=max(16_384 * 8, pad_bytes_needed * 8 + 1024),
                 )
 
                 # Seed KME key pool with cryptographic random material (representing minted QKD pool)
-                seed_pool_bytes = 64 + pad_bytes_needed + enc_bytes_needed + 256
+                seed_pool_bytes = 64 + pad_bytes_needed + init_enc_bytes + 256
                 m_store.ingest_bytes(secrets.token_bytes(seed_pool_bytes))
 
                 m_srv = MTLSETSIKMEServer(m_store, pki.ca_cert, pki.server_cert, pki.server_key, peer_store=s_store)
@@ -733,33 +798,25 @@ async def run_live_mesh_session(
                 poly_r127 = _sample_m127_field(r_tx)
 
                 # Fetch decoupled per-slot M127 MAC pad slab via live mTLS ETSI-014
-                p_kid, p_tx = m_cli.get_enc_keys(rx_sae, number=1, size=pad_bytes_needed * 8)[0]
-                _, p_rx = s_cli.get_dec_keys(tx_sae, [p_kid])[0]
-                assert p_tx == p_rx
+                p_tx, p_rx = _fetch_mtls_slab(m_store, m_cli, s_cli, tx_sae, rx_sae, pad_bytes_needed)
 
-                # Fetch bit-granular elastic encryption slab via live mTLS ETSI-014 (in <= 128kb chunks if large)
-                enc_tx_parts: list[bytes] = []
-                enc_rx_parts: list[bytes] = []
-                rem_bytes = enc_bytes_needed
-                chunk_max = 16_384
-                while rem_bytes > 0:
-                    take = min(rem_bytes, chunk_max)
-                    ekid, etx = m_cli.get_enc_keys(rx_sae, number=1, size=take * 8)[0]
-                    _, erx = s_cli.get_dec_keys(tx_sae, [ekid])[0]
-                    assert etx == erx
-                    enc_tx_parts.append(etx)
-                    enc_rx_parts.append(erx)
-                    rem_bytes -= take
-                enc_tx_slab = b"".join(enc_tx_parts)
-                enc_rx_slab = b"".join(enc_rx_parts)
+                # Fetch initial bit-granular elastic encryption slab via live mTLS ETSI-014
+                enc_tx_slab, enc_rx_slab = _fetch_mtls_slab(m_store, m_cli, s_cli, tx_sae, rx_sae, init_enc_bytes)
 
                 init_bits = min(reservoir_cap_bits, profile.key_rate_bps * initial_reservoir_seconds)
                 el_res = KeyReservoirState(e.edge_id, profile.key_rate_bps, reservoir_cap_bits, init_bits)
                 det_res = KeyReservoirState(e.edge_id, profile.key_rate_bps, reservoir_cap_bits, init_bits)
+                # Deduct reusable session M127 key `r` (127 bits) consistently from both reservoirs
+                if el_res.can_consume(127):
+                    el_res.try_consume(127)
+                if det_res.can_consume(127):
+                    det_res.try_consume(127)
 
                 rt = _LiveLinkRuntime(
                     spec=e,
                     profile=profile,
+                    tx_sae=tx_sae,
+                    rx_sae=rx_sae,
                     master_store=m_store,
                     slave_store=s_store,
                     master_srv=m_srv,
@@ -855,7 +912,8 @@ async def run_live_mesh_session(
                     if rt.tx_queue:
                         cand_payload, cand_dst, cand_ttl, cand_hops = rt.tx_queue[0]
                         need_bits = 32 + 8 * len(cand_payload) + 127
-                        if rt.elastic_reservoir.try_consume(need_bits):
+                        if rt.elastic_reservoir.can_consume(need_bits):
+                            rt.elastic_reservoir.try_consume(need_bits)
                             rt.tx_queue.popleft()
                             payload_to_send = cand_payload
                             # 0 = local final destination if this edge reaches `cand_dst`!
@@ -864,8 +922,9 @@ async def run_live_mesh_session(
                             hops_so_far = cand_hops
                             rt.metrics.real_cells_sent += 1
                         else:
-                            # Elastic backpressure: keep message queued, emit 128b chaff!
-                            rt.metrics.etis014_503_backpressure_events += 1
+                            # Elastic backpressure: keep message queued, emit 128b chaff without
+                            # spuriously incrementing starvation_epochs unless even 128b chaff fails!
+                            rt.metrics.reservoir_backpressure_events += 1
                             rt.elastic_reservoir.try_consume(128)
                             rt.metrics.chaff_cells_sent += 1
                     else:
@@ -876,6 +935,8 @@ async def run_live_mesh_session(
                     rt.deterministic_reservoir.try_consume(det_bits_per_cell)
                     rt.metrics.deterministic_qkd_bits_required += det_bits_per_cell
 
+                    # Dynamically refill synchronized encryption slab via live mTLS ETSI-014 if needed
+                    _ensure_enc_key_bits(rt, (4 + cap_bytes) * 8)
                     key_slice = rt.enc_cursor_tx.peek_bytes(4 + cap_bytes)
                     k_hdr_tx, k_body_tx = key_slice[:4], key_slice[4:]
                     qrng = secrets.token_bytes(4 + cap_bytes)
@@ -970,11 +1031,10 @@ async def run_live_mesh_session(
                     rt.slot_seq += 1
                     if not ok:
                         rt.metrics.auth_failures_rejected += 1
-                        # Clean epoch hard-resync (`epoch_resync_disjoint_slices`): jump both TX and RX
-                        # cursors strictly forward to the next disjoint 32-bit boundary (zero key reuse!).
-                        sync_pos = ((max(rt.enc_cursor_tx.bit_pos, rt.enc_cursor_rx.bit_pos) + 31) // 32) * 32
-                        rt.enc_cursor_tx.bit_pos = sync_pos
-                        rt.enc_cursor_rx.bit_pos = sync_pos
+                        # Genuine blackout/auth-failure hard-resync (`epoch_resync_disjoint_slices`):
+                        # discard the remaining tail of the aborted epoch slab and install a fresh
+                        # disjoint key slab over live mTLS ETSI-014 (no secret-cursor peeking!).
+                        _hard_resync_disjoint_epoch(rt, 4 + cap_bytes + 64)
                         continue
 
                     rt.enc_cursor_rx.advance_bits(rx_cons)

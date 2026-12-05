@@ -96,7 +96,7 @@ async def run_metro_benchmark(n_epochs: int = 40, cap_bytes: int = 4096, epoch_d
       - Cadence: 20 epochs/sec (epoch_duration_s = 0.05 s)
       - Cell capacity: 4096 B (32,768 bits payload -> 32,927 bits/epoch deterministic!)
       - Bursty multi-hop workload:
-          * 4-hop full-mesh transfer (1 -> 5: 20+50+85+110 km): 1024 B command bundle
+          * 4-hop full-mesh transfer (1 -> 5: 20+50+85+110 km): 1046 B command bundle (22 B tag + 1024 B body)
           * 3-hop bottleneck-crossing transfer (4 -> 2: 110+140+20 km): 128 B telemetry alert
           * 2-hop metro transfers (1 -> 3, 2 -> 4, 3 -> 5): 256 B, 64 B, 512 B payloads
           * 1-hop bottleneck transfer (5 -> 1: 140 km): 32 B heartbeat command

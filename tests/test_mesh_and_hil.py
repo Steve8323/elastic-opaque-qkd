@@ -414,3 +414,74 @@ def test_live_tcp_mesh_active_attacks_rejected() -> None:
     assert edges[2]["auth_failures_rejected"] >= 1
     assert edges[3]["auth_failures_rejected"] >= 1
     assert res["total_auth_failures_rejected"] >= 3
+
+
+def test_c1_heavy_real_traffic_gt_16kb_never_zero_pads_or_leaks_cleartext() -> None:
+    """Adversarial regression test for C1: >16 KB real traffic on one edge dynamically refills
+    via live mTLS ETSI-014 and NEVER leaks cleartext or zero-pads BitKeyCursor."""
+    from verified_qkd.etsi014 import BitKeyCursor
+
+    # 1. BitKeyCursor MUST raise on exhaustion (never zero-pad OTP keys!)
+    cur = BitKeyCursor(b"\xAA" * 8)
+    cur.advance_bits(32)
+    with pytest.raises(RuntimeError, match="zero-padding OTP keys is forbidden"):
+        cur.peek_bytes(8)
+
+    # 2. Send 6 x 4096 B (= 24 KB > 16 KB) messages on Edge 1 containing a recognizable secret marker
+    secret_marker = b"SECRET_PLAINTEXT_LEAK_CHECK_1234"
+    secret_payload = secret_marker * 128  # 4096 B
+    leaked_on_wire = False
+
+    def spy_hook(epoch_id: int, edge_id: int, slot_seq: int, raw_tcp: bytes) -> bytes:
+        nonlocal leaked_on_wire
+        if secret_marker in raw_tcp:
+            leaked_on_wire = True
+        return raw_tcp
+
+    msgs = [MeshMessageRequest(src=1, dst=2, payload=secret_payload, inject_epoch=i) for i in range(6)]
+    res = asyncio.run(
+        run_live_mesh_session(
+            topology=default_metro_5node_topology(),
+            messages=msgs,
+            n_epochs=8,
+            cap_bytes=4096,
+            epoch_duration_s=0.05,
+            use_c_engine=True,
+            require_c_engine=True,
+            wire_fault_hook=spy_hook,
+        )
+    )
+    assert not leaked_on_wire, "Cleartext marker leaked onto TCP wire!"
+    assert res["messages_delivered"] == 6
+    assert all(d.payload == secret_payload for d in res["delivered"])
+
+
+def test_c3_and_m5_hil_duplicate_key_id_atomicity_and_bool_rejection() -> None:
+    """Adversarial regression tests for C3 (duplicate key_ID must not destroy valid key) & M5 (bool trap)."""
+    a_store = HILKeyStore("KME-A", "KME-B", "SAE-A", "SAE-B")
+    b_store = HILKeyStore("KME-B", "KME-A", "SAE-B", "SAE-A")
+    a_store.ingest_bytes(b"\x5A" * 256)
+
+    # Bool trap: Python bool is subclass of int; MUST reject with HTTP 400!
+    with pytest.raises(ETSIBadRequestError):
+        a_store.pop_enc_keys(True, 256, peer_store=b_store)  # type: ignore[arg-type]
+    with pytest.raises(ETSIBadRequestError):
+        a_store.pop_enc_keys(1, True, peer_store=b_store)  # type: ignore[arg-type]
+
+    # Duplicate key_ID in pop_dec_keys MUST reject atomically WITHOUT destroying the valid key!
+    kid = a_store.pop_enc_keys(1, 256, peer_store=b_store)[0]["key_ID"]
+    with pytest.raises(ETSIBadRequestError, match="Duplicate key_ID"):
+        b_store.pop_dec_keys([kid, kid])
+    # Key MUST still exist and succeed on a clean single pop!
+    got = b_store.pop_dec_keys([kid])
+    assert len(got) == 1 and got[0]["key_ID"] == kid
+
+
+def test_m4_reservoir_backpressure_does_not_double_count_starvation() -> None:
+    """Adversarial regression test for M4: graceful chaff fallback under real-message backpressure
+    MUST NOT spuriously increment starvation_epochs when 128b chaff succeeds."""
+    res = KeyReservoirState(edge_id=5, key_rate_bps=1000.0, capacity_bits=10_000.0, available_bits=500.0)
+    assert res.can_consume(1000) is False
+    assert res.starvation_epochs == 0  # Non-mutating check!
+    assert res.try_consume(128) is True
+    assert res.starvation_epochs == 0  # Chaff succeeded -> ZERO starvation!

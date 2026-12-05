@@ -80,6 +80,90 @@ def inferExprType (env : List (String × CTType)) : CTExpr → CTType
   | .ctMask128 _       => .u128
   | .ctSelect128 _ _ _ => .u128
 
+/-- Strict static type checker for `CTExpr` (rejects implicit `u64`/`u128` coercions & undeclared vars). -/
+def checkExprType (env : List (String × CTType)) : CTExpr → Option CTType
+  | .var x => (env.find? (fun p => p.1 == x)).map Prod.snd
+  | .const64 _ => some .u64
+  | .const128 _ _ => some .u128
+  | .add64 a b | .sub64 a b | .and64 a b | .or64 a b | .xor64 a b
+  | .shl64Var a b | .ctLt64 a b | .ctGe64 a b =>
+    match checkExprType env a, checkExprType env b with
+    | some .u64, some .u64 => some .u64
+    | _, _ => none
+  | .not64 a | .shl64 a _ | .shr64 a _ | .ctEqZero64 a | .ctMask64 a =>
+    match checkExprType env a with
+    | some .u64 => some .u64
+    | _ => none
+  | .ctSelect64 m a b =>
+    match checkExprType env m, checkExprType env a, checkExprType env b with
+    | some .u64, some .u64, some .u64 => some .u64
+    | _, _, _ => none
+  | .mul64x64 a b | .pack128 a b =>
+    match checkExprType env a, checkExprType env b with
+    | some .u64, some .u64 => some .u128
+    | _, _ => none
+  | .zext128 a | .ctMask128 a =>
+    match checkExprType env a with
+    | some .u64 => some .u128
+    | _ => none
+  | .lo64 x | .hi64 x =>
+    match checkExprType env x with
+    | some .u128 => some .u64
+    | _ => none
+  | .add128 a b | .sub128 a b | .and128 a b | .or128 a b | .xor128 a b =>
+    match checkExprType env a, checkExprType env b with
+    | some .u128, some .u128 => some .u128
+    | _, _ => none
+  | .not128 a | .shl128 a _ | .shr128 a _ =>
+    match checkExprType env a with
+    | some .u128 => some .u128
+    | _ => none
+  | .ctSelect128 m a b =>
+    match checkExprType env m, checkExprType env a, checkExprType env b with
+    | some .u128, some .u128, some .u128 => some .u128
+    | _, _, _ => none
+
+mutual
+  /-- Static well-typedness and scope checker for `CTStmt` (rejects mixed-width reassigns,
+      undeclared array ops, and loop-variable shadowing). -/
+  def checkStmtTyped (env : List (String × CTType)) : CTStmt → Option (List (String × CTType))
+    | .assign dst rhs => do
+      let ty ← checkExprType env rhs
+      match env.find? (fun p => p.1 == dst) with
+      | some (_, prevTy) => if prevTy == ty then some env else none
+      | none             => some ((dst, ty) :: env)
+    | .load _ _ _ => none
+    | .store _ _ _ => none
+    | .ifBranch cond th el => do
+      let cty ← checkExprType env cond
+      if cty != .u64 then none
+      let _ ← checkStmtsTyped env th
+      let _ ← checkStmtsTyped env el
+      some env
+    | .forRange iv bound body => do
+      let bty ← checkExprType env bound
+      if bty != .u64 then none
+      if env.any (fun p => p.1 == iv) then none
+      let _ ← checkStmtsTyped ((iv, .u64) :: env) body
+      some env
+
+  def checkStmtsTyped (env : List (String × CTType)) : List CTStmt → Option (List (String × CTType))
+    | [] => some env
+    | s :: ss => do
+      let env1 ← checkStmtTyped env s
+      checkStmtsTyped env1 ss
+end
+
+/-- Static emitter safety check: well-typed, well-scoped, and return variable matches `retTy`. -/
+def checkTypedProg (prog : CTProg) : Bool :=
+  let initEnv := prog.params.map fun p => (p.name, p.ty)
+  match checkStmtsTyped initEnv prog.body with
+  | none => false
+  | some finalEnv =>
+    match finalEnv.find? (fun p => p.1 == prog.retVar) with
+    | some (_, ty) => ty == prog.retTy
+    | none         => false
+
 /-- Emit exact C11 expression matching `VerifiedCodegen.evalExpr` bit-for-bit. -/
 def emitExpr : CTExpr → String
   | .var x             => x
@@ -89,15 +173,15 @@ def emitExpr : CTExpr → String
       s!"((__uint128_t){hexU64 lo})"
     else
       s!"((((__uint128_t){hexU64 hi}) << 64) | ((__uint128_t){hexU64 lo}))"
-  | .add64 a b         => s!"({emitExpr a} + {emitExpr b})"
-  | .sub64 a b         => s!"({emitExpr a} - {emitExpr b})"
-  | .and64 a b         => s!"({emitExpr a} & {emitExpr b})"
-  | .or64 a b          => s!"({emitExpr a} | {emitExpr b})"
-  | .xor64 a b         => s!"({emitExpr a} ^ {emitExpr b})"
-  | .not64 a           => s!"(~({emitExpr a}))"
-  | .shl64 a k         => s!"(({emitExpr a}) << {k % 64}U)"
-  | .shr64 a k         => s!"(({emitExpr a}) >> {k % 64}U)"
-  | .shl64Var a s      => s!"(({emitExpr a}) << (({emitExpr s}) & 63ULL))"
+  | .add64 a b         => s!"((uint64_t)({emitExpr a} + {emitExpr b}))"
+  | .sub64 a b         => s!"((uint64_t)({emitExpr a} - {emitExpr b}))"
+  | .and64 a b         => s!"((uint64_t)({emitExpr a} & {emitExpr b}))"
+  | .or64 a b          => s!"((uint64_t)({emitExpr a} | {emitExpr b}))"
+  | .xor64 a b         => s!"((uint64_t)({emitExpr a} ^ {emitExpr b}))"
+  | .not64 a           => s!"((uint64_t)(~({emitExpr a})))"
+  | .shl64 a k         => s!"(((uint64_t)({emitExpr a})) << {k % 64}U)"
+  | .shr64 a k         => s!"(((uint64_t)({emitExpr a})) >> {k % 64}U)"
+  | .shl64Var a s      => s!"(((uint64_t)({emitExpr a})) << (((uint64_t)({emitExpr s})) & 63ULL))"
   | .ctLt64 a b        => s!"qkd_ct_lt_u64({emitExpr a}, {emitExpr b})"
   | .ctGe64 a b        => s!"qkd_ct_ge_u64({emitExpr a}, {emitExpr b})"
   | .ctEqZero64 a      => s!"qkd_ct_eq_zero_u64({emitExpr a})"
@@ -107,15 +191,15 @@ def emitExpr : CTExpr → String
   | .zext128 a         => s!"((__uint128_t)({emitExpr a}))"
   | .pack128 lo hi     => s!"((((__uint128_t)({emitExpr hi})) << 64) | ((__uint128_t)({emitExpr lo})))"
   | .lo64 x            => s!"((uint64_t)({emitExpr x}))"
-  | .hi64 x            => s!"((uint64_t)(({emitExpr x}) >> 64))"
-  | .add128 a b        => s!"({emitExpr a} + {emitExpr b})"
-  | .sub128 a b        => s!"({emitExpr a} - {emitExpr b})"
-  | .and128 a b        => s!"({emitExpr a} & {emitExpr b})"
-  | .or128 a b         => s!"({emitExpr a} | {emitExpr b})"
-  | .xor128 a b        => s!"({emitExpr a} ^ {emitExpr b})"
-  | .not128 a          => s!"(~({emitExpr a}))"
-  | .shl128 a k        => s!"(({emitExpr a}) << {k % 128}U)"
-  | .shr128 a k        => s!"(({emitExpr a}) >> {k % 128}U)"
+  | .hi64 x            => s!"((uint64_t)(((__uint128_t)({emitExpr x})) >> 64))"
+  | .add128 a b        => s!"((__uint128_t)({emitExpr a} + {emitExpr b}))"
+  | .sub128 a b        => s!"((__uint128_t)({emitExpr a} - {emitExpr b}))"
+  | .and128 a b        => s!"((__uint128_t)({emitExpr a} & {emitExpr b}))"
+  | .or128 a b         => s!"((__uint128_t)({emitExpr a} | {emitExpr b}))"
+  | .xor128 a b        => s!"((__uint128_t)({emitExpr a} ^ {emitExpr b}))"
+  | .not128 a          => s!"((__uint128_t)(~({emitExpr a})))"
+  | .shl128 a k        => s!"(((__uint128_t)({emitExpr a})) << {k % 128}U)"
+  | .shr128 a k        => s!"(((__uint128_t)({emitExpr a})) >> {k % 128}U)"
   | .ctMask128 b       => s!"qkd_ct_mask_u128({emitExpr b})"
   | .ctSelect128 m a b => s!"qkd_ct_select_u128({emitExpr m}, {emitExpr a}, {emitExpr b})"
 
@@ -151,7 +235,8 @@ mutual
       let ind := indentStr depth
       let env' := (iv, .u64) :: env
       let (_, bodyStr) := emitStmts (depth + 1) env' body
-      (env, s!"{ind}for (uint64_t {iv} = 0ULL; {iv} < ({emitExpr bound}); ++{iv}) \{\n{bodyStr}{ind}}\n")
+      (env, s!"{ind}const uint64_t __qkd_bound_{iv} = {emitExpr bound};\n" ++
+            s!"{ind}for (uint64_t {iv} = 0ULL; {iv} < __qkd_bound_{iv}; ++{iv}) \{\n{bodyStr}{ind}}\n")
 
   def emitStmts (depth : Nat) (env : List (String × CTType)) :
       List CTStmt → List (String × CTType) × String
@@ -166,6 +251,8 @@ end
 def emitProg (prog : CTProg) : Except String String := do
   if !checkCTProg prog then
     throw s!"SECURITY REFUSAL: program '{prog.fnName}' failed static Constant-Time check!"
+  if !checkTypedProg prog then
+    throw s!"TYPE/SCOPE REFUSAL: program '{prog.fnName}' failed static type & scope check!"
   let paramSig :=
     String.intercalate ", " (prog.params.map fun p => s!"{cTypeName p.ty} {p.name}")
   let labelDoc :=
@@ -176,7 +263,7 @@ def emitProg (prog : CTProg) : Except String String := do
     s!"/*\n" ++
     s!" * {prog.fnName} — {prog.docComment}\n" ++
     s!" *   CT Taint Labels : [{labelDoc}]\n" ++
-    s!" *   CT Verification : checkCTProg = true -> VerifiedQKD.VerifiedCodegen.ct_noninterference\n" ++
+    s!" *   CT Verification : checkCTProg = true & checkTypedProg = true -> ct_noninterference\n" ++
     s!" *   Refinement Proof: {prog.provenTheorem}\n" ++
     s!" */\n" ++
     s!"static inline {cTypeName prog.retTy} {prog.fnName}({paramSig}) \{\n" ++
@@ -190,9 +277,9 @@ private def headerPrologue : String :=
 " * verified_generated_m127.h — AUTO-GENERATED BY LEAN 4 VERIFIED CONSTANT-TIME CODEGEN\n" ++
 " * Generated by: `lake exe qkd_codegen` (DO NOT EDIT BY HAND!)\n" ++
 " *\n" ++
-" * Verification Chain:\n" ++
-" *   - Source IR & Proofs     : lean/VerifiedQKD/VerifiedCodegen.lean\n" ++
-" *   - Deterministic Emitter  : lean/VerifiedQKD/CEmitter.lean\n" ++
+" * Verification Chain & Explicit TCB Boundary:\n" ++
+" *   - Source IR & Proofs     : lean/VerifiedQKD/CodegenIR.lean & VerifiedCodegen.lean\n" ++
+" *   - Deterministic Emitter  : lean/VerifiedQKD/CEmitter.lean (checked CT + well-typed)\n" ++
 " *   - CT Non-Interference    : VerifiedQKD.VerifiedCodegen.ct_noninterference\n" ++
 " *   - All-Progs CT Audit     : VerifiedQKD.VerifiedCodegen.allVerifiedProgs_all_ct\n" ++
 " *   - M127 FMA Refinement    : VerifiedQKD.VerifiedCodegen.ir_m127_fma_eq_mersenne127Fma\n" ++
@@ -200,6 +287,9 @@ private def headerPrologue : String :=
 " *   - Mesh Header CT Proofs  : VerifiedQKD.VerifiedCodegen.ir_mesh_header_roundtrip\n" ++
 " *   - Elastic Body CT Proofs : VerifiedQKD.VerifiedCodegen.ir_elastic_byte_select_ct_correct\n" ++
 " *   - Kernel Axioms          : propext, Classical.choice, Quot.sound ONLY (0 sorry, 0 custom axioms)\n" ++
+" *   - TCB Scope              : Covers the 12 straight-line inner CT kernels below; CEmitter,\n" ++
+" *                              clang -O3 (audited via otool -tv + Dudect), and outer C11 framing\n" ++
+" *                              loops in verified_qkd_v3.c remain in the explicit TCB.\n" ++
 " */\n" ++
 "#ifndef VERIFIED_GENERATED_M127_H\n" ++
 "#define VERIFIED_GENERATED_M127_H\n\n" ++
@@ -215,13 +305,13 @@ private def headerPrologue : String :=
 "    return x;\n" ++
 "}\n\n" ++
 "static inline uint64_t qkd_ct_lt_u64(uint64_t a, uint64_t b) {\n" ++
-"    return (a ^ ((a ^ b) | ((a - b) ^ b))) >> 63U;\n" ++
+"    return qkd_ct_barrier_u64((a ^ ((a ^ b) | ((a - b) ^ b))) >> 63U);\n" ++
 "}\n\n" ++
 "static inline uint64_t qkd_ct_ge_u64(uint64_t a, uint64_t b) {\n" ++
 "    return 1ULL ^ qkd_ct_lt_u64(a, b);\n" ++
 "}\n\n" ++
 "static inline uint64_t qkd_ct_eq_zero_u64(uint64_t x) {\n" ++
-"    return ((x | (0ULL - x)) >> 63U) ^ 1ULL;\n" ++
+"    return qkd_ct_barrier_u64(((x | (0ULL - x)) >> 63U) ^ 1ULL);\n" ++
 "}\n\n" ++
 "static inline uint64_t qkd_ct_mask_u64(uint64_t bit) {\n" ++
 "    return qkd_ct_barrier_u64(0ULL - (bit & 1ULL));\n" ++
