@@ -34,7 +34,7 @@ Everything in this repository is built, verified, and independently re-audited. 
   - **Primary**: `cs.CR` (Cryptography and Security)
   - **Cross-list**: `quant-ph` (Quantum Physics) and `cs.LO` (Logic in Computer Science)
 - **Title**:
-  > ElasticOpaque-QKD: Breaking Shannon's Deterministic Key Barrier for Traffic-Hiding Quantum Key Distribution with Machine-Checked Lean 4 Proofs and a 68.9 Gbps Constant-Time Engine
+  > Traffic-Hiding Quantum Key Distribution Beyond Shannon's Deterministic Key Barrier
 - **Comments field**:
   > 13 pages, 4 figures, 3 tables. Pure Lean 4.36.0 formalization (21 submodules + root = 22 files, 10,221 LOC, 459 theorems, 131 kernel-audited, 0 sorry, leanchecker passed), 68.9 Gbps constant-time C11 engine (0 secret ARM64 conditional branches), and ETSI GS QKD 014 implementation available at https://github.com/Steve8323/elastic-opaque-qkd
 - **License**: arXiv.org perpetual non-exclusive license (or CC BY 4.0).

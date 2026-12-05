@@ -1,4 +1,4 @@
-# VerifiedQKD: Formally Verified `ElasticOpaque-QKD v2` & 68.9 Gbps Certified 127-Bit Constant-Time QKD Engine in Lean 4
+# Traffic-Hiding Quantum Key Distribution Beyond Shannon's Deterministic Key Barrier
 
 [![Lean 4.36.0](https://img.shields.io/badge/Lean-4.36.0-38BDF8?style=flat-square)](https://lean-lang.org/)
 [![Sorry Count](https://img.shields.io/badge/sorry-0-34D399?style=flat-square)](#formal-proof-architecture-21-submodules--root-22-files-10221-loc-459-theorems-131-audited)
