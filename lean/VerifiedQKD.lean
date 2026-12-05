@@ -20,4 +20,7 @@ import VerifiedQKD.ResilientElastic
 import VerifiedQKD.CodegenIR
 import VerifiedQKD.VerifiedCodegen
 import VerifiedQKD.MeshOpaque
+import VerifiedQKD.StatefulCursor
+import VerifiedQKD.MiniCSound
+import VerifiedQKD.Arm64CTVerify
 import VerifiedQKD.Audit

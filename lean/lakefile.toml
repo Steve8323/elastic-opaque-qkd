@@ -1,6 +1,6 @@
 name = "verified_qkd"
 version = "3.0.0"
-defaultTargets = ["VerifiedQKD", "qkd_verify", "qkd_engine", "qkd_codegen"]
+defaultTargets = ["VerifiedQKD", "qkd_verify", "qkd_engine", "qkd_codegen", "qkd_arm64_audit"]
 
 [[lean_lib]]
 name = "VerifiedQKD"
@@ -16,3 +16,7 @@ root = "VerifiedQKD.Engine"
 [[lean_exe]]
 name = "qkd_codegen"
 root = "VerifiedQKD.CEmitter"
+
+[[lean_exe]]
+name = "qkd_arm64_audit"
+root = "VerifiedQKD.Arm64AuditMain"

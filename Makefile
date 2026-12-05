@@ -40,7 +40,7 @@ bench-mesh: c-engine-v3
 	PYTHONPATH=python python3 scripts/bench_mesh_hil.py
 
 test: c-engine c-engine-v3
-	PYTHONPATH=python python3 -m pytest -v tests/test_qkd.py tests/test_verified_codegen.py tests/test_mesh_and_hil.py
+	PYTHONPATH=python python3 -m pytest -v tests/
 
 checks: c-engine c-engine-v3
 	./scripts/run_all_checks.sh
@@ -54,5 +54,5 @@ arxiv:
 	cd paper && tar -czf arxiv_submission.tar.gz elastic_opaque_qkd.tex elastic_opaque_qkd.bbl references.bib figures/*.pdf
 
 clean:
-	rm -f c_engine/bench_qkd c_engine/bench_v3 c_engine/*.dylib c_engine/*.so c_engine/*.o
+	rm -f c_engine/bench_qkd c_engine/bench_v3 c_engine/bench_baselines c_engine/*.dylib c_engine/*.so c_engine/*.o
 	rm -f paper/*.aux paper/*.out paper/*.log paper/*.blg paper/arxiv_submission.tar.gz

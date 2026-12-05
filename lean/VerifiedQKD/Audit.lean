@@ -19,6 +19,9 @@ import VerifiedQKD.ResilientElastic
 import VerifiedQKD.CodegenIR
 import VerifiedQKD.VerifiedCodegen
 import VerifiedQKD.MeshOpaque
+import VerifiedQKD.StatefulCursor
+import VerifiedQKD.MiniCSound
+import VerifiedQKD.Arm64CTVerify
 
 #print axioms VerifiedQKD.nat_sq_ne_two_mul_sq
 #print axioms VerifiedQKD.QSqrt2.fieldNorm_ne_zero
@@ -203,3 +206,34 @@ import VerifiedQKD.MeshOpaque
 #print axioms VerifiedQKD.MeshOpaque.packMeshHeader32_eq_encodeMeshHeader
 #print axioms VerifiedQKD.MeshOpaque.mesh_aad_eq_codegen_aad
 #print axioms VerifiedQKD.MeshOpaque.mesh_hop_refines_verified_ct_codegen
+-- v4 Big-4 Upgrades: Stateful Adaptive-Cursor UC, Dual-Fallback PQ-Hybrid, MiniC Soundness & Verified ARM64 CT Checker
+#print axioms VerifiedQKD.StatefulCursor.withinBudget_of_allChaff
+#print axioms VerifiedQKD.StatefulCursor.withinBudget_of_worstCase
+#print axioms VerifiedQKD.StatefulCursor.stateful_adaptive_cursor_uniform_transcript
+#print axioms VerifiedQKD.StatefulCursor.stateful_adaptive_cursor_exact_indist
+#print axioms VerifiedQKD.StatefulCursor.stateful_adaptive_cursor_block_bound
+#print axioms VerifiedQKD.StatefulCursor.block_bound_strictly_tighter_than_epoch_bound
+#print axioms VerifiedQKD.StatefulCursor.verified_65536_chaff_block_tightening
+#print axioms VerifiedQKD.StatefulCursor.blackout_resync_wastage_bound
+#print axioms VerifiedQKD.StatefulCursor.hybrid_elastic_roundtrip
+#print axioms VerifiedQKD.StatefulCursor.hybrid_chaff_zero_extra_qkd_bits
+#print axioms VerifiedQKD.StatefulCursor.hybrid_elastic_it_fallback
+#print axioms VerifiedQKD.StatefulCursor.hybrid_elastic_it_fallback_exact
+#print axioms VerifiedQKD.StatefulCursor.hybrid_elastic_pqc_fallback
+#print axioms VerifiedQKD.StatefulCursor.hybrid_elastic_pqc_fallback_exact
+#print axioms VerifiedQKD.MiniCSound.c11_pack128_eq
+#print axioms VerifiedQKD.MiniCSound.c11_hi64_eq
+#print axioms VerifiedQKD.MiniCSound.c11_ctMask128_eq
+#print axioms VerifiedQKD.MiniCSound.compileExpr_preserves_semantics
+#print axioms VerifiedQKD.MiniCSound.compileToMiniC_preserves_leak
+#print axioms VerifiedQKD.MiniCSound.compileToMiniC_preserves_semantics
+#print axioms VerifiedQKD.MiniCSound.compileToMiniC_preserves_ct
+#print axioms VerifiedQKD.MiniCSound.compileToMiniC_ct_noninterference
+#print axioms VerifiedQKD.MiniCSound.allVerifiedProgs_miniC_sound_and_ct
+#print axioms VerifiedQKD.MiniCSound.miniC_leaky_branch_emits_event
+#print axioms VerifiedQKD.Arm64CTVerify.verifySymbolCT_zero_branch_no_pc_leak
+#print axioms VerifiedQKD.Arm64CTVerify.verifySymbolCT_bounded_no_div_no_indirect
+#print axioms VerifiedQKD.Arm64CTVerify.verifySymbolCT_rejects_cbz
+#print axioms VerifiedQKD.Arm64CTVerify.verifySymbolCT_rejects_udiv
+#print axioms VerifiedQKD.Arm64CTVerify.verifySymbolCT_rejects_sdiv
+#print axioms VerifiedQKD.Arm64CTVerify.verifySymbolCT_rejects_br
