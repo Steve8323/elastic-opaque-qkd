@@ -257,7 +257,7 @@ Composing Theorems~\ref{thm:indist} and~\ref{thm:aad}--\ref{thm:control} with ou
 \end{equation}
 \emph{Scope note:} \code{composable\_elastic\_v2\_security} mechanizes per-stage classical composition across parameter estimation, Cascade monotonicity, LHL privacy amplification, separate-source \code{elasticEncryptFlat} wire/control-channel/retransmit indistinguishability, and ideal-key multi-frame $\F_{\Mbig}$ AAD MAC unforgeability. When MAC keys $(r, u_{e,s})$ are themselves drawn from $\varepsilon_{\text{PA}}$-imperfect QKD keys, their TV error adds linearly under standard hybrid composition; full reactive Universal Composability (UC) across adaptive multi-slot scheduling is outside our mechanized model.
 
-\section{Pure Lean~4 Formalization \& First-Principles Primality of $\Mbig$}\label{sec:lean}
+\section{Pure Lean~4 Formalization \& First-Principles Primality of \texorpdfstring{$\Mbig$}{2\textasciicircum 127-1}}\label{sec:lean}
 
 The entire formal development compiles under \textbf{Lean~4.36.0} with \textbf{zero Mathlib} and zero external dependencies: \textbf{21 submodules} plus root file ($22$ \code{.lean} files), \textbf{10,221~LOC}, \textbf{459~theorems} ($367$ public, $92$ private), \textbf{131 kernel-audited flagship theorems} ($127$ using only standard axioms \code{[propext, Classical.choice, Quot.sound]} plus $4$ zero-axiom constructive proofs), \textbf{0~\code{sorry}}, and standalone verification via \code{lake env leanchecker VerifiedQKD} ($64/64$ build jobs). Table~\ref{tab:lean} summarizes the module stack.
 

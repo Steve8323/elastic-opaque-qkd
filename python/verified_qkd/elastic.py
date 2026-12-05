@@ -1,20 +1,20 @@
 """
-ElasticOpaque-QKD: Local-QRNG Elastic-Key Traffic-Analysis-Resistant QKD Framing
-& Multi-Gbps Constant-Time C Engine Binding.
+ElasticOpaque-QKD v2: Local-QRNG Elastic-Key Traffic-Analysis-Resistant QKD Framing,
+64 KB Superframe Amortization, Burst-Reservoir Modeling & Multi-Gbps CT C Engine Binding.
 
-Matches `lean/VerifiedQKD/ElasticOpaque.lean` and `lean/VerifiedQKD/FastMersenne.lean`:
+Matches `ElasticOpaque.lean`, `FastMersenne.lean`, `MersennePrimes.lean`, and `ResilientElastic.lean`:
   - Breaks Shannon's deterministic (B + 1)-bit key barrier using FREE local QRNG padding
-    and a 1-bit encrypted active flag + h-bit length header:
-      * CHAFF slot: consumes ONLY 1 shared QKD encryption bit (+ 61b MAC pad = 62 bits!)
-        instead of B + 1 + 61 bits (up to 2,150x less QKD key on 16 KB frames!)
-      * REAL slot of length ell: consumes (1 + h + ell) shared QKD enc bits (+ 61b MAC pad)
-        and pads the remaining (B - ell) bits with local QRNG randomness!
+    and a 1-bit encrypted active flag + header (16b in v1, 24b in v2 up to 8 MB superframes):
+      * v2 CHAFF slot: consumes ONLY 1 shared QKD encryption bit (+ 127b certified M127 AAD MAC
+        = 128 bits total -> 4,097x less key vs 64 KB CompactOpaque / 4,112x vs 16x4 KB slots!)
+      * v2 REAL slot of length ell: consumes (24 + 8*ell) shared QKD enc bits (+ 127b MAC pad)
+        and pads the remaining (B - ell) bytes with free local QRNG randomness!
       * Wire distribution is EXACTLY UNIFORM (0.0 bits leaked, Delta = 0) across all
         lengths, file categories, and idle chaff!
-  - Proved optimal on the Elastic Kraft-Shannon frontier:
+  - Proved optimal on the Online Elastic Kraft-Shannon frontier:
         2^(-L_chaff) + sum_{ell=0}^{B} 2^(-(L(ell) - ell)) <= 1
   - Binds directly to our constant-time C engine (`c_engine/libelastic_qkd.dylib`) using
-    proven-equivalent zero-division Mersenne 2^61-1 4-way ILP Horner Poly-MAC!
+    proven-equivalent zero-division M61 (4/8-way ILP) & certified M127 AAD (4-way ILP) Poly-MAC!
 """
 
 from __future__ import annotations

@@ -1244,7 +1244,7 @@ def generate_fig9_multigbps_engine(lean_report: dict, out_path: str) -> None:
          f"otool -tv + Dudect ({ct_aud.get('frames_per_class', 152000):,} frames/class)\n"
          "• ARM64 asm: 0 secret branches (CT csetm) ✓\n"
          f"• 4 KB Real vs 1b Chaff: {ct_aud.get('mean_real_4kb_ns', 1949.7):.0f} vs {ct_aud.get('mean_chaff_1bit_ns', 1919.3):.0f} ns\n"
-         f"• Welch t = {ct_aud.get('welch_t_stat', 1.965):.3f}  (|t| < 4.5 → ZERO leak!)"),
+         f"• Welch t = {ct_aud.get('welch_t_stat', 1.965):.3f}  (|t| < 4.5 → no detected leak)"),
         (0.67, PURPLE, "3. ETSI QKD-014 Active Attack Suite",
          f"• C Cascade 4096b @ 2%: {cas.get('elapsed_us', 22.3):.1f} µs ({cas.get('mbps', 183.6):.0f} Mbps, {cas.get('residual_errors', 4)} res.)\n"
          f"• Branchless PA 4096→2048b: {pa.get('elapsed_us', 28.3):.1f} µs ({pa.get('throughput_mbps', 144.5):.0f} Mbps)\n"
@@ -1273,7 +1273,7 @@ def main() -> None:
         with open(report_path, "r", encoding="utf-8") as f:
             lean_report = json.load(f)
     else:
-        lean_report = {"theorems_audited": 105, "total_theorems": 383, "lean_lines": 8436}
+        lean_report = {"theorems_audited": 131, "total_theorems": 459, "lean_lines": 10221}
 
     out_dir = os.path.join(PROJECT_ROOT, "twitter")
     os.makedirs(out_dir, exist_ok=True)

@@ -268,17 +268,17 @@ def make_fig_burst_reservoir(out_path: str) -> None:
         ax.annotate(
             f"CompactOpaque STARVES at t = {starved_t:.2f} s\n"
             f"(drains {compact_drain:.2f} Mbps even while IDLE!)",
-            xy=(starved_t, 0.3), xytext=(2.4, 5.2),
-            fontsize=8.3, fontweight="bold", color=CRIMSON,
-            bbox=dict(boxstyle="round,pad=0.35", fc="#FFF1F2", ec=CRIMSON, lw=1.0),
+            xy=(starved_t, 0.2), xytext=(3.1, 1.9),
+            fontsize=8.1, fontweight="bold", color=CRIMSON,
+            bbox=dict(boxstyle="round,pad=0.32", fc="#FFF1F2", ec=CRIMSON, lw=1.0),
             arrowprops=dict(arrowstyle="->", color=CRIMSON, lw=1.3),
         )
 
     ax.annotate(
         f"Charges +{charge_rate:.3f} Mbps while idle\n(0-bit wire & QKD-control leak!)",
-        xy=(5.5, buf_elastic[int(5.5 / dt)]), xytext=(4.2, 15.8),
-        fontsize=8.2, fontweight="bold", color=TEAL,
-        bbox=dict(boxstyle="round,pad=0.35", fc="#ECFDF5", ec=TEAL, lw=1.0),
+        xy=(5.2, buf_elastic[int(5.2 / dt)]), xytext=(1.55, 14.6),
+        fontsize=8.1, fontweight="bold", color=TEAL,
+        bbox=dict(boxstyle="round,pad=0.32", fc="#ECFDF5", ec=TEAL, lw=1.0),
         arrowprops=dict(arrowstyle="->", color=TEAL, lw=1.3),
     )
     ax.annotate(

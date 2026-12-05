@@ -1,7 +1,7 @@
 /-
   VerifiedQKD.FastMersenne
-  MACHINE-CHECKED ZERO-DIVISION MERSENNE `2^61 - 1` REDUCTION & 4-WAY PARALLEL
-  HORNER POLYNOMIAL MAC EQUIVALENCE (Pure Lean 4, Zero Mathlib, Zero `sorry`).
+  MACHINE-CHECKED ZERO-DIVISION MERSENNE `2^61 - 1` & `2^127 - 1` FMA AND 4- & 8-WAY
+  PARALLEL HORNER POLYNOMIAL MAC EQUIVALENCE (Pure Lean 4, Zero Mathlib, Zero `sorry`).
 
   Bridges our formally verified polynomial MAC (`CompactOpaque.polyMac`) directly to
   production multi-Gbps constant-time C / SIMD hardware execution:
