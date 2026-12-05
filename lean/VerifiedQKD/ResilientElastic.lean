@@ -27,7 +27,7 @@
          Amortizing `S = 16` slots (`64 KB`) behind ONE 1-bit active flag + ONE certified 127-bit
          Mersenne-127 MAC simultaneously upgrades forgery security by **+63 bits** (`2^(-52)` →
          `2^(-114.9)`) AND slashes idle QKD key burn to **128 bits / 64 KB** (**4,112× less key**,
-         **99.976% saved**, **+180.6 km** extra telecom fiber!).
+         **99.976% saved**, **+180.7 km** extra telecom fiber!).
 -/
 import VerifiedQKD.ElasticOpaque
 import VerifiedQKD.MersennePrimes

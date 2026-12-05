@@ -140,7 +140,7 @@ By reachability of $c$, choose for every $x \in \mathcal{M}_B$ a witnessing shar
 Equation~\eqref{eq:kraft} immediately explains both why ElasticOpaque succeeds and why no online scheme can beat its Pareto frontier: spending $L_{\text{chaff}} = 1$ bit on chaff uses $2^{-1} = \tfrac{1}{2}$ of the Kraft budget, leaving $\tfrac{1}{2}$ for all $B+1$ real lengths, which requires $L(\ell) \ge 1 + \lceil \log_2(B+1)\rceil + \ell$ for uniform header width $h = \lceil \log_2(B+1)\rceil$---matched identically by ElasticOpaque!
 
 \subsection{ElasticOpaque-QKD~v2 and Superframe Amortization}
-Let $p = \Mbig$ (certified prime in Section~\ref{sec:lean}), capacity $B \le 2^{23}-1$ bytes (supporting $4$~KB, $16$~KB, and $64$~KB superframes), and $24$-bit header ($1$-bit active flag + $23$-bit byte length). For epoch $e$, slot sequence $s$, shared QKD header key $k_{\text{hdr}} \in \{0,1\}^{24}$, body key $k_{\text{body}} \in \{0,1\}^{8B}$, free local QRNG $r_{\text{loc}} \in \{0,1\}^{24+8B}$, reusable MAC key $r \in \F_p^*$, and decoupled per-slot MAC pad $u_{e,s} \in \F_p$:
+Let $p = \Mbig$ (certified prime in Section~\ref{sec:lean}), capacity $B \le 2^{23}-1$ bytes (supporting $4$~KB, $16$~KB, and $64$~KB superframes), and $24$-bit header ($1$-bit active flag + $23$-bit byte length). For epoch $e$, slot sequence $s$, shared QKD header key $k_{\text{hdr}} \in \{0,1\}^{24}$, body key $k_{\text{body}} \in \{0,1\}^{8B}$, free local QRNG $r_{\text{loc}} \in \{0,1\}^{24+8B}$, reusable MAC key $r \in \F_p$, and decoupled per-slot MAC pad $u_{e,s} \in \F_p$:
 \begin{align*}
   \text{wire}(\bot) &= \bigl((0 \oplus k_{\text{hdr}}[0]) \,\|\, r_{\text{loc}}[1..23]\bigr) \,\|\, r_{\text{loc}}[24..24+8B-1], \\
   \text{wire}(m)    &= \bigl((1\,\|\,\text{len}(m)) \oplus k_{\text{hdr}}\bigr) \,\|\, \bigl(m \oplus k_{\text{body}}[0..8|m|-1]\bigr) \\
@@ -200,7 +200,7 @@ Duty Cycle & Compact-M127 & Elastic 4KB & Superframe 64KB & Key Reduction & Max 
 0.0\% (Idle) & 16.448 & 0.064 & 0.004 & \textbf{4,112.0$\times$}$^*$ & \textbf{200.7} & \textbf{+180.7~km} \\
 \bottomrule
 \end{tabular}\\[0.3em]
-{\footnotesize $^*$Apples-to-apples against a $64$~KB \code{CompactOpaque-M127} frame ($524{,}416$~bits), the idle reduction is $4{,}097.0\times$. Extra-fiber entries are rounded from unrounded differences (baseline $19.99$~km rounds to $20.0$~km).}
+{\footnotesize $^*$Apples-to-apples against a $64$~KB \code{CompactOpaque-M127} frame ($524{,}416$~bits), the idle reduction is $4{,}097.0\times$. Extra-fiber entries are rounded from unrounded differences (baseline $19.98$~km rounds to $20.0$~km).}
 \end{table}
 
 Figure~\ref{fig:fiber} and Table~\ref{tab:fiber} quantify this separation: even with full $127$-bit certified authentication, $64$~KB superframes expand zero-leakage range from $20.0$~km to $70.0$~km at $10\%$ bursty duty cycle, $119.5$~km at $1\%$, and $200.7$~km at idle ($+180.7$~km).
@@ -335,7 +335,7 @@ Size & MAC (Gbps) & MAC (Gbps) & (Gbps) & (Gbps) & ($\mu$s/frame) & (vs.\ same s
 64~KB  & 66.94 & \textbf{68.86} & 32.71 & 17.60 & 29.794 & \textbf{4,097.0$\times$}$^*$ \\
 \bottomrule
 \end{tabular}\\[0.35em]
-{\footnotesize $^*$Apples-to-apples vs.\ $64$~KB \code{CompactOpaque-M127} ($524{,}416$ vs.\ $128$~bits); $4{,}112.0\times$ vs.\ $16\times 4$~KB single-slot \code{CompactOpaque}. Post-processing (same core): simplified 5-round non-backtracking C Cascade on $4096$~b @ pseudorandom $2\%$ QBER ($82$ errors) = $22.31~\mu$s ($183.6$~Mbps, $824$ leaked bits, $4$ residual errors; full backtracking in Python \& Lean \code{qkd\_engine} reaches $0$ residual errors in $2{,}015~\mu$s / $836$ leaked bits); branchless Toeplitz PA $4096\to 2048$ = $28.34~\mu$s ($144.5$~Mbps).}
+{\footnotesize $^*$Apples-to-apples vs.\ $64$~KB \code{CompactOpaque-M127} ($524{,}416$ vs.\ $128$~bits); $4{,}112.0\times$ vs.\ $16\times 4$~KB single-slot \code{CompactOpaque}. Post-processing (same core): simplified 5-round non-backtracking C Cascade on $4096$~b @ pseudorandom $2\%$ QBER ($82$ errors) = $22.31~\mu$s ($183.6$~Mbps, $824$ leaked bits, $4$ residual errors); full backtracking in Python reaches $0$ residual errors on random $2$--$3\%$ QBER, while Lean \code{qkd\_engine} runs the same $5$-round non-backtracking pass in $2{,}015~\mu$s / $836$ leaked bits ($0$ residual errors on its structured synthetic test pattern); branchless Toeplitz PA $4096\to 2048$ = $28.34~\mu$s ($144.5$~Mbps).}
 \end{table}
 
 \paragraph{Throughput \& Efficiency.}

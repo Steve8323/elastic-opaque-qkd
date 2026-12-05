@@ -9,7 +9,7 @@
        For ANY Mersenne modulus `M = 2^q - 1` (`q ≥ 1`) and ANY `x : Nat`:
            `(x % 2^q + x / 2^q) % M = x % M`.
     2. **Single-Step Branchless FMA Exactness** (`mersenne61_fma_exact`):
-       For `M = 2^61 - 1`, ANY field elements `r, acc < M`, and ANY 60-bit word `w < 2^60`,
+       For `M = 2^61 - 1` (and `2^127 - 1`) and ANY field elements `w, r, acc < M`,
        ONE shift-add `s = lo + hi` satisfies `s < 2 * M`, so ONE branchless conditional
        subtract `(if s ≥ M then s - M else s)` computes `(w + r * acc) % M` **EXACTLY**
        with ZERO division instructions and ZERO secret-dependent branches!

@@ -208,10 +208,10 @@ def make_fig_fiber_survival(out_path: str) -> None:
         x_pos = bar.get_x() + bar.get_width() / 2 - (0.04 if idx_b == 0 else 0.0)
         ax2.text(x_pos, 526336 * 1.18, "526kb",
                  ha="center", va="bottom", fontsize=6.9, fontweight="bold", color=CRIMSON)
-    ratios = ["1.0×", "1,535×", "257×", "4,112×*"]
+    ratios = ["1.0×", "1,535×", "257×", "4,112×"]
     for idx_b, (bar, val, rat) in enumerate(zip(b2, elas_costs, ratios)):
         lbl = f"{val:,}b\n({rat})" if val < 10000 else "524kb"
-        x_pos = bar.get_x() + bar.get_width() / 2 + (0.05 if idx_b in (0, 2) else 0.02)
+        x_pos = bar.get_x() + bar.get_width() / 2 + (0.06 if idx_b in (0, 2, 3) else 0.03)
         ax2.text(x_pos, val * 1.24, lbl,
                  ha="center", va="bottom", fontsize=6.8, fontweight="bold", color=TEAL)
     ax2.legend(loc="upper right", fontsize=7.2, frameon=True, facecolor="white", edgecolor="#CBD5E1")
@@ -276,27 +276,27 @@ def make_fig_burst_reservoir(out_path: str) -> None:
 
     ax.annotate(
         f"Charges +{charge_rate:.3f} Mbps while idle\n(0-bit wire & QKD-control leak!)",
-        xy=(5.5, buf_elastic[int(5.5 / dt)]), xytext=(4.3, 15.2),
+        xy=(5.5, buf_elastic[int(5.5 / dt)]), xytext=(4.2, 15.8),
         fontsize=8.2, fontweight="bold", color=TEAL,
         bbox=dict(boxstyle="round,pad=0.35", fc="#ECFDF5", ec=TEAL, lw=1.0),
         arrowprops=dict(arrowstyle="->", color=TEAL, lw=1.3),
     )
     ax.annotate(
         f"Survives 100%-peak {r_peak_mbps:.2f} Mbps\nburst ABOVE fiber QKD rate!",
-        xy=(10.0, buf_elastic[int(10.0 / dt)]), xytext=(9.45, 14.8),
+        xy=(10.0, buf_elastic[int(10.0 / dt)]), xytext=(9.45, 15.2),
         fontsize=7.9, fontweight="bold", color=BLUE,
         bbox=dict(boxstyle="round,pad=0.32", fc="#EFF6FF", ec=BLUE, lw=1.0),
         arrowprops=dict(arrowstyle="->", color=BLUE, lw=1.3),
     )
 
     ax.set_xlim(0, 14.0)
-    ax.set_ylim(-0.8, 22.0)
+    ax.set_ylim(-0.8, 25.5)
     ax.set_xlabel(f"Time (seconds) on 65 km Telecom Fiber (R_QKD = {r_qkd_mbps:.2f} Mbps vs Peak Wire = {r_peak_mbps:.2f} Mbps)",
                   fontweight="bold")
     ax.set_ylabel("Local QKD Key Reservoir (Mbit)", fontweight="bold")
     ax.set_title("Physical Separation #2: Super-Link-Rate Burst Survival via Decoupled Constant-Rate QKD Reservoir",
                  fontweight="bold", pad=8)
-    ax.legend(loc="lower right", fontsize=7.9, frameon=True, facecolor="white", edgecolor="#CBD5E1")
+    ax.legend(loc="upper center", ncol=2, fontsize=7.4, frameon=True, facecolor="white", edgecolor="#CBD5E1")
 
     fig.savefig(out_path, bbox_inches="tight", facecolor="white")
     plt.close(fig)

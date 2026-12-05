@@ -1,6 +1,6 @@
 # Launch Checklist: Public GitHub + arXiv + IACR ePrint + X/Twitter
 
-Everything in this repository is built, verified, and audited. Follow these exact steps in order to publish cleanly.
+Everything in this repository is built, verified, and independently re-audited. Follow these exact steps in order to publish cleanly.
 
 ---
 
@@ -14,7 +14,7 @@ Everything in this repository is built, verified, and audited. Follow these exac
    - **With GitHub CLI**:
      ```bash
      gh repo create elastic-opaque-qkd --public --source=. --remote=origin --push \
-       --description "ElasticOpaque-QKD v2: 4,112x less QKD key & +180 km fiber in pure Lean 4 (450 thms, 0 sorry) + 67.5 Gbps certified M127 constant-time C engine + ETSI GS QKD 014"
+       --description "ElasticOpaque-QKD v2: 4,097x/4,112x less QKD key & +180.7 km fiber in pure Lean 4 (459 thms, 131 audited, 0 sorry) + 68.9 Gbps certified M127 constant-time C engine + ETSI GS QKD 014"
      ```
    - **Or manually** on github.com -> New Repository -> copy remote URL:
      ```bash
@@ -36,9 +36,9 @@ Everything in this repository is built, verified, and audited. Follow these exac
   - **Primary**: `cs.CR` (Cryptography and Security)
   - **Cross-list**: `quant-ph` (Quantum Physics) and `cs.LO` (Logic in Computer Science)
 - **Title**:
-  > ElasticOpaque-QKD: Breaking Shannon's Deterministic Key Barrier for Traffic-Hiding Quantum Key Distribution with Machine-Checked Lean 4 Proofs and a 67.5 Gbps Constant-Time Engine
+  > ElasticOpaque-QKD: Breaking Shannon's Deterministic Key Barrier for Traffic-Hiding Quantum Key Distribution with Machine-Checked Lean 4 Proofs and a 68.9 Gbps Constant-Time Engine
 - **Comments field**:
-  > 12 pages, 4 figures, 3 tables. Pure Lean 4.36.0 formalization (21 modules, 9,714 LOC, 450 theorems, 124 kernel-audited, 0 sorry, leanchecker passed), 67.5 Gbps constant-time C11 engine (0 secret ARM64 branches), and ETSI GS QKD 014 implementation available at https://github.com/<YOUR_USERNAME>/elastic-opaque-qkd
+  > 13 pages, 4 figures, 3 tables. Pure Lean 4.36.0 formalization (21 submodules + root = 22 files, 10,221 LOC, 459 theorems, 131 kernel-audited, 0 sorry, leanchecker passed), 68.9 Gbps constant-time C11 engine (0 secret ARM64 conditional branches), and ETSI GS QKD 014 implementation available at https://github.com/<YOUR_USERNAME>/elastic-opaque-qkd
 - **License**: arXiv.org perpetual non-exclusive license (or CC BY 4.0).
 
 ### IACR ePrint (`https://eprint.iacr.org/submit`)
@@ -51,7 +51,7 @@ Everything in this repository is built, verified, and audited. Follow these exac
 ## 3. X / Twitter Launch Thread (~5 min)
 
 Post the 7-tweet thread from `twitter/TWITTER_THREAD.md` on the same day your GitHub repo and ePrint/arXiv links go live:
-- **Tweet 1**: Attach `twitter/fig8_elastic_opaque_breakthrough.png` (4,112× key cut + 180 km fiber + Super-Rate Bursting)
-- **Tweet 4**: Attach `twitter/fig9_multigbps_verified_engine.png` (67.5 Gbps certified 39-digit `2^127-1` + 0 secret ARM64 branches + ETSI 014)
-- **Tweet 5**: Attach `twitter/fig1_hero_100_photons.png` (100 unique photons, 50 lost, `"QKD!"` delivered)
-- **Tweet 7**: Attach `twitter/fig4_lean4_proof_stack.png` (Full 21-module, 9,714-LOC, 450-theorem, 0-sorry Lean 4 DAG) + link to GitHub + arXiv/ePrint!
+- **Tweet 1**: Attach `twitter/fig8_elastic_opaque_breakthrough.png` (4,097×/4,112× key cut + 180.7 km fiber + Super-Rate Bursting)
+- **Tweet 4**: Attach `twitter/fig9_multigbps_verified_engine.png` (68.9 Gbps certified 39-digit `2^127-1` + 0 secret ARM64 conditional branches + ETSI 014)
+- **Tweet 6**: Attach `twitter/fig1_hero_100_photons.png` (100 unique photons, 50 lost, `"QKD!"` delivered)
+- **Tweet 7**: Attach `twitter/fig4_lean4_proof_stack.png` (Full 22-file, 10,221-LOC, 459-theorem, 131-audited, 0-sorry Lean 4 DAG) + link to GitHub + arXiv/ePrint!

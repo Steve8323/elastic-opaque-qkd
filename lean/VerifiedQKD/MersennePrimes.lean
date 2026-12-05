@@ -16,7 +16,7 @@
     3. `isPrime_mersenne127`         — `IsPrime (2 ^ 127 - 1)`  (39-digit Mersenne prime!)
     4. `poly_mac_m61_unforgeable`    — Unconditional `≤ k / (2^61 - 1)` bound
     5. `poly_mac_m127_unforgeable`   — Unconditional `≤ k / (2^127 - 1)` bound
-       (4 KB + AAD frame: `≤ 275 / (2^127 - 1) < 2^(-118)` IT forgery security!)
+       (4 KB + AAD frame = 4099 B: `≤ 276 / (2^127 - 1) < 2^(-118)` IT forgery security!)
     6. `multiframe_m127_unforgeable` — Unconditional `≤ N·k / (2^127 - 1)` multi-frame bound
 -/
 import VerifiedQKD.CompactOpaque

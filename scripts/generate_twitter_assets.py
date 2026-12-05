@@ -516,7 +516,7 @@ def generate_fig4_lean_stack(lean_report: dict, out_path: str) -> None:
         fontsize=11.6, color=CYAN, ha="left", va="center",
     )
 
-    # 3-tier layered theorem DAG covering all 17 Lean modules
+    # 3-tier layered theorem DAG covering all 22 Lean files
     boxes = [
         # Tier 1: Exact Algebraic & Quantum Foundations (y=0.64..0.83)
         (0.04, 0.64, 0.28, 0.19, CYAN, "1. RatQ + QSqrt2 (1,222 LOC)",
@@ -982,7 +982,7 @@ def generate_fig7_composable_path_a(lean_report: dict, out_path: str) -> None:
     _rounded_box(ax_bg, 0.04, 0.032, 0.92, 0.055, fc="#0F172A", ec=BORDER, lw=1.1, r=0.01)
     ax_bg.text(
         0.50, 0.060,
-        f"Lean 4.36.0 • {lean_report.get('lean_lines', 9714):,} LOC • {lean_report.get('total_theorems', 450)} Theorems • {lean_report.get('theorems_audited', 124)} Audited • 0 sorry • 26/26 pytest PASS • leanchecker PASS",
+        f"Lean 4.36.0 • {lean_report.get('lean_lines', 10221):,} LOC • {lean_report.get('total_theorems', 459)} Theorems • {lean_report.get('theorems_audited', 131)} Audited • 0 sorry • 26/26 pytest PASS • leanchecker PASS",
         fontsize=10.0, fontweight="bold", color=MUTED, ha="center", va="center",
     )
 
@@ -1018,7 +1018,7 @@ def generate_fig8_elastic_opaque(lean_report: dict, out_path: str) -> None:
     _rounded_box(ax_bg, 0.785, 0.873, 0.175, 0.072, fc="#0D2B24", ec=EMERALD, lw=1.6, r=0.015)
     ax_bg.text(
         0.8725, 0.909,
-        f"PROVEN OPTIMAL\n{lean_report.get('total_theorems', 450)} Thms • 0 sorry",
+        f"PROVEN OPTIMAL\n{lean_report.get('total_theorems', 459)} Thms • 0 sorry",
         fontsize=10.2, fontweight="bold", color=EMERALD, ha="center", va="center",
     )
 
@@ -1127,7 +1127,7 @@ def generate_fig8_elastic_opaque(lean_report: dict, out_path: str) -> None:
 
 
 def generate_fig9_multigbps_engine(lean_report: dict, out_path: str) -> None:
-    """Frontier Innovation 2 Card: 67.5 Gbps Certified 127-Bit Mersenne-127 AAD Constant-Time Engine & ETSI QKD-014."""
+    """Frontier Innovation 2 Card: 68.9 Gbps Certified 127-Bit Mersenne-127 AAD Constant-Time Engine & ETSI QKD-014."""
     _setup_style()
     c_eng = lean_report.get("multigbps_c_engine", {})
     rows = c_eng.get("elastic_opaque_v2_m127_benchmarks", [])
