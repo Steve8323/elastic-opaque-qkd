@@ -1,5 +1,5 @@
 """
-Generate 4 publication-grade light-mode vector PDF figures for the arXiv / IACR ePrint paper
+Generate 5 publication-grade light-mode vector PDF figures for the arXiv / IACR ePrint paper
 (`paper/elastic_opaque_qkd.tex`), driven directly from real verified simulation & C benchmarks.
 """
 
@@ -430,9 +430,11 @@ def make_fig_mesh_hil_v3(v3_bench: dict, mesh_res: dict, out_path: str) -> None:
             ha="center", va="bottom", fontsize=6.4, fontweight="bold", color=CRIMSON,
         )
     for idx, (bar, val) in enumerate(zip(b_el, el_kb)):
-        lbl = f"{val:.1f}k\n(200x)" if idx == len(edges) - 1 else f"{val:.1f}k"
+        is_last = idx == len(edges) - 1
+        lbl = f"{val:.1f}k\n(200x)" if is_last else f"{val:.1f}k"
+        x_off = 0.05 if is_last else 0.0
         ax1.text(
-            bar.get_x() + bar.get_width() / 2, val * 1.16, lbl,
+            bar.get_x() + bar.get_width() / 2 + x_off, val * 1.16, lbl,
             ha="center", va="bottom", fontsize=6.6, fontweight="bold", color=TEAL,
         )
     ax1.legend(loc="upper left", fontsize=7.1, frameon=True, facecolor="white", edgecolor="#CBD5E1")

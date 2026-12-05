@@ -14,7 +14,7 @@ Everything in this repository is built, verified, and independently re-audited. 
    - **With GitHub CLI**:
      ```bash
      gh repo create elastic-opaque-qkd --public --source=. --remote=origin --push \
-       --description "ElasticOpaque-QKD v2: 4,097x/4,112x less QKD key & +180.7 km fiber in pure Lean 4 (459 thms, 131 audited, 0 sorry) + 68.9 Gbps certified M127 constant-time C engine + ETSI GS QKD 014"
+       --description "VerifiedQKD v3: ElasticOpaque/ElasticMesh-QKD in pure Lean 4 (589 thms, 174 audited, 0 sorry) + Lean->C11 verified CT codegen (68.15 Gbps M127 MAC, 0 secret branches) + mTLS ETSI GS QKD 014/004 HIL"
      ```
    - **Or manually** on github.com -> New Repository -> copy remote URL:
      ```bash
@@ -52,4 +52,4 @@ Post the 7-tweet thread from `twitter/TWITTER_THREAD.md` on the same day your Gi
 - **Tweet 1**: Attach `twitter/fig8_elastic_opaque_breakthrough.png` (4,097×/4,112× key cut + 180.7 km fiber + Super-Rate Bursting)
 - **Tweet 4**: Attach `twitter/fig9_multigbps_verified_engine.png` (68.9 Gbps certified 39-digit `2^127-1` + 0 secret ARM64 conditional branches + ETSI 014)
 - **Tweet 6**: Attach `twitter/fig1_hero_100_photons.png` (100 unique photons, 50 lost, `"QKD!"` delivered)
-- **Tweet 7**: Attach `twitter/fig4_lean4_proof_stack.png` (Full 22-file, 10,221-LOC, 459-theorem, 131-audited, 0-sorry Lean 4 DAG) + link to GitHub + arXiv/ePrint!
+- **Tweet 7**: Attach `twitter/fig4_lean4_proof_stack.png` (and `paper/figures/fig_mesh_hil_v3.pdf` for the v3 26-file, 14,455-LOC, 589-theorem, 174-audited, 0-sorry Lean 4 stack + Lean→C11 codegen + 5-node mesh!) + link to GitHub + arXiv/ePrint!

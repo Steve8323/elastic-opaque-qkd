@@ -42,7 +42,7 @@ bench-mesh: c-engine-v3
 test: c-engine c-engine-v3
 	PYTHONPATH=python python3 -m pytest -v tests/test_qkd.py tests/test_verified_codegen.py tests/test_mesh_and_hil.py
 
-checks: c-engine
+checks: c-engine c-engine-v3
 	./scripts/run_all_checks.sh
 
 paper:
