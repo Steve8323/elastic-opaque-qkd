@@ -71,6 +71,11 @@ Hoi-Kwong Lo, Xiongfeng Ma, and Kai Chen.
 \newblock Decoy state quantum key distribution.
 \newblock {\em Physical Review Letters}, 94(23):230504, 2005.
 
+\bibitem{pratt1975every}
+Vaughan~R. Pratt.
+\newblock Every prime has a succinct certificate.
+\newblock {\em SIAM Journal on Computing}, 4(3):214--220, 1975.
+
 \bibitem{renner2005security}
 Renato Renner.
 \newblock {\em Security of Quantum Key Distribution}.

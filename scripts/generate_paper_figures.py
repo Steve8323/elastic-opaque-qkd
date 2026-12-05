@@ -92,7 +92,7 @@ def make_fig_architecture(out_path: str) -> None:
     _box(ax, 0.695, 0.625, 0.285, 0.275, "#F5F3FF", PURPLE, lw=1.4)
     ax.text(0.8375, 0.855, "3. Lean 4 Verified CT Codegen", fontsize=8.9, fontweight="bold", color=PURPLE, ha="center", va="center")
     ax.text(0.8375, 0.735,
-            "CodegenIR + MiniCSound → qkd_codegen\n12 straight-line C11 CT kernels (0-B diff)\nqkd_arm64_audit: 0 br / 0 div in 8 kernels\n68.7 Gbps M127 MAC · Dual Dudect PASS",
+            "CodegenIR + MiniCSound → qkd_codegen\n12 straight-line C11 CT kernels (0-B diff)\nqkd_arm64_audit: 0 br / 0 div in 8 kernels\n75.8 Gbps M127 MAC · Dual Dudect PASS",
             fontsize=7.6, color=NAVY, ha="center", va="center", linespacing=1.36)
 
     ax.annotate("", xy=(0.349, 0.76), xytext=(0.308, 0.76), arrowprops=dict(arrowstyle="->", color=NAVY, lw=1.4))
@@ -524,7 +524,7 @@ def make_fig_v4_eval(v4_eval: dict, out_path: str) -> None:
     ax1.plot(x, chacha, "--v", color=CRIMSON, lw=1.6, ms=4.8, label=f"OpenSSL ChaCha20-Poly1305 ({max(chacha):.1f} Gbps)")
     ax1.plot(x, pq_hyb, "-.", color=PURPLE, lw=1.7, marker="P", ms=5.0, label=f"PQ-Hybrid Elastic (+0 QKD b, {max(pq_hyb):.1f} Gbps)")
 
-    ax1.set_ylim(0, 96)
+    ax1.set_ylim(0, 115)
     ax1.set_xticks(x)
     ax1.set_xticklabels(sz_labels, fontsize=8.3, fontweight="bold")
     ax1.set_ylabel("Single-Core Throughput (Gbps)", fontweight="bold")

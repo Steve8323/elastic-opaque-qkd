@@ -1,264 +1,51 @@
 /-
   VerifiedQKD.CEmitter (`lake exe qkd_codegen`)
-  DETERMINISTIC C11 CONSTANT-TIME CODE GENERATOR FROM PROVED `CTProg` ASTs.
+  DETERMINISTIC C11 CONSTANT-TIME CODE GENERATOR VIA VERIFIED `MiniCSound` COMPILER PASS.
 
   Emits `c_engine/verified_generated_m127.h` directly from the formally verified IR
-  programs in `VerifiedQKD.VerifiedCodegen.allVerifiedProgs`.
+  programs in `VerifiedQKD.VerifiedCodegen.allVerifiedProgs` by running the machine-checked
+  `MiniCSound.compileToMiniC` pass (`compileToMiniC_preserves_semantics` &
+  `compileToMiniC_preserves_ct`) and rendering the resulting `MCFunc` via
+  `MiniCSound.renderMiniCFunc`.
   Every emitted function:
-    1. Passes `checkCTProg prog = true` (checked at both Lean proof time and emission time),
-       inheriting `VerifiedQKD.VerifiedCodegen.ct_noninterference`.
+    1. Passes `checkCTProg prog = true`, `isStraightLine prog = true`, and
+       `checkTypedProg prog = true` (alias for `MiniCSound.checkMCTypedProg`),
+       inheriting `ct_noninterference` and `allVerifiedProgs_miniC_sound_and_ct`.
     2. Uses exact C11 `uint64_t` and `__uint128_t` matching `UInt64` and `U128Limbs` bit-for-bit.
     3. Protects constant-time masks with `__asm__ volatile("" : "+r"(x))` compiler barriers
        so LLVM/GCC cannot synthesize secret-dependent branches at `-O3`.
     4. Carries explicit proof provenance comments citing the exact Lean 4 refinement theorem.
 -/
 import VerifiedQKD.CodegenIR
+import VerifiedQKD.MiniCSound
 
 namespace VerifiedQKD
 namespace CEmitter
 
 open VerifiedQKD.VerifiedCodegen
-
-/-- Format a `Nat` as uppercase hexadecimal without leading `0x`. -/
-private def natToHexAux : Nat → Nat → String → String
-  | 0, _, acc => acc
-  | _ + 1, 0, acc => if acc.isEmpty then "0" else acc
-  | fuel + 1, n, acc =>
-    let d := n % 16
-    let ch : Char :=
-      if d < 10 then Char.ofNat (48 + d)
-      else Char.ofNat (65 + (d - 10))
-    natToHexAux fuel (n / 16) (String.singleton ch ++ acc)
-
-def hexU64 (v : UInt64) : String :=
-  if v.toNat == 0 then "0ULL"
-  else s!"0x{natToHexAux 16 v.toNat ""}ULL"
-
-def cTypeName : CTType → String
-  | .u64  => "uint64_t"
-  | .u128 => "__uint128_t"
+open VerifiedQKD.MiniCSound
 
 def secLabelStr : SecLabel → String
   | .pub    => "public"
   | .secret => "secret"
 
-/-- Infer C11 machine type of an IR expression given variable type bindings. -/
-def inferExprType (env : List (String × CTType)) : CTExpr → CTType
-  | .var x =>
-    match env.find? (fun p => p.1 == x) with
-    | some (_, ty) => ty
-    | none         => .u64
-  | .const64 _         => .u64
-  | .const128 _ _      => .u128
-  | .add64 _ _         => .u64
-  | .sub64 _ _         => .u64
-  | .and64 _ _         => .u64
-  | .or64 _ _          => .u64
-  | .xor64 _ _         => .u64
-  | .not64 _           => .u64
-  | .shl64 _ _         => .u64
-  | .shr64 _ _         => .u64
-  | .shl64Var _ _      => .u64
-  | .ctLt64 _ _        => .u64
-  | .ctGe64 _ _        => .u64
-  | .ctEqZero64 _      => .u64
-  | .ctMask64 _        => .u64
-  | .ctSelect64 _ _ _  => .u64
-  | .mul64x64 _ _      => .u128
-  | .zext128 _         => .u128
-  | .pack128 _ _       => .u128
-  | .lo64 _            => .u64
-  | .hi64 _            => .u64
-  | .add128 _ _        => .u128
-  | .sub128 _ _        => .u128
-  | .and128 _ _        => .u128
-  | .or128 _ _         => .u128
-  | .xor128 _ _        => .u128
-  | .not128 _          => .u128
-  | .shl128 _ _        => .u128
-  | .shr128 _ _        => .u128
-  | .ctMask128 _       => .u128
-  | .ctSelect128 _ _ _ => .u128
+/-- Static emitter safety check delegating directly to `MiniCSound.checkMCTypedProg`. -/
+abbrev checkTypedProg (prog : CTProg) : Bool :=
+  VerifiedQKD.MiniCSound.checkMCTypedProg prog
 
-/-- Strict static type checker for `CTExpr` (rejects implicit `u64`/`u128` coercions & undeclared vars). -/
-def checkExprType (env : List (String × CTType)) : CTExpr → Option CTType
-  | .var x => (env.find? (fun p => p.1 == x)).map Prod.snd
-  | .const64 _ => some .u64
-  | .const128 _ _ => some .u128
-  | .add64 a b | .sub64 a b | .and64 a b | .or64 a b | .xor64 a b
-  | .shl64Var a b | .ctLt64 a b | .ctGe64 a b =>
-    match checkExprType env a, checkExprType env b with
-    | some .u64, some .u64 => some .u64
-    | _, _ => none
-  | .not64 a | .shl64 a _ | .shr64 a _ | .ctEqZero64 a | .ctMask64 a =>
-    match checkExprType env a with
-    | some .u64 => some .u64
-    | _ => none
-  | .ctSelect64 m a b =>
-    match checkExprType env m, checkExprType env a, checkExprType env b with
-    | some .u64, some .u64, some .u64 => some .u64
-    | _, _, _ => none
-  | .mul64x64 a b | .pack128 a b =>
-    match checkExprType env a, checkExprType env b with
-    | some .u64, some .u64 => some .u128
-    | _, _ => none
-  | .zext128 a | .ctMask128 a =>
-    match checkExprType env a with
-    | some .u64 => some .u128
-    | _ => none
-  | .lo64 x | .hi64 x =>
-    match checkExprType env x with
-    | some .u128 => some .u64
-    | _ => none
-  | .add128 a b | .sub128 a b | .and128 a b | .or128 a b | .xor128 a b =>
-    match checkExprType env a, checkExprType env b with
-    | some .u128, some .u128 => some .u128
-    | _, _ => none
-  | .not128 a | .shl128 a _ | .shr128 a _ =>
-    match checkExprType env a with
-    | some .u128 => some .u128
-    | _ => none
-  | .ctSelect128 m a b =>
-    match checkExprType env m, checkExprType env a, checkExprType env b with
-    | some .u128, some .u128, some .u128 => some .u128
-    | _, _, _ => none
-
-mutual
-  /-- Static well-typedness and scope checker for `CTStmt` (rejects mixed-width reassigns,
-      undeclared array ops, and loop-variable shadowing). -/
-  def checkStmtTyped (env : List (String × CTType)) : CTStmt → Option (List (String × CTType))
-    | .assign dst rhs => do
-      let ty ← checkExprType env rhs
-      match env.find? (fun p => p.1 == dst) with
-      | some (_, prevTy) => if prevTy == ty then some env else none
-      | none             => some ((dst, ty) :: env)
-    | .load _ _ _ => none
-    | .store _ _ _ => none
-    | .ifBranch cond th el => do
-      let cty ← checkExprType env cond
-      if cty != .u64 then none
-      let _ ← checkStmtsTyped env th
-      let _ ← checkStmtsTyped env el
-      some env
-    | .forRange iv bound body => do
-      let bty ← checkExprType env bound
-      if bty != .u64 then none
-      if env.any (fun p => p.1 == iv) then none
-      let _ ← checkStmtsTyped ((iv, .u64) :: env) body
-      some env
-
-  def checkStmtsTyped (env : List (String × CTType)) : List CTStmt → Option (List (String × CTType))
-    | [] => some env
-    | s :: ss => do
-      let env1 ← checkStmtTyped env s
-      checkStmtsTyped env1 ss
-end
-
-/-- Static emitter safety check: well-typed, well-scoped, and return variable matches `retTy`. -/
-def checkTypedProg (prog : CTProg) : Bool :=
-  let initEnv := prog.params.map fun p => (p.name, p.ty)
-  match checkStmtsTyped initEnv prog.body with
-  | none => false
-  | some finalEnv =>
-    match finalEnv.find? (fun p => p.1 == prog.retVar) with
-    | some (_, ty) => ty == prog.retTy
-    | none         => false
-
-/-- Emit exact C11 expression matching `VerifiedCodegen.evalExpr` bit-for-bit. -/
-def emitExpr : CTExpr → String
-  | .var x             => x
-  | .const64 v         => hexU64 v
-  | .const128 lo hi    =>
-    if hi.toNat == 0 then
-      s!"((__uint128_t){hexU64 lo})"
-    else
-      s!"((((__uint128_t){hexU64 hi}) << 64) | ((__uint128_t){hexU64 lo}))"
-  | .add64 a b         => s!"((uint64_t)({emitExpr a} + {emitExpr b}))"
-  | .sub64 a b         => s!"((uint64_t)({emitExpr a} - {emitExpr b}))"
-  | .and64 a b         => s!"((uint64_t)({emitExpr a} & {emitExpr b}))"
-  | .or64 a b          => s!"((uint64_t)({emitExpr a} | {emitExpr b}))"
-  | .xor64 a b         => s!"((uint64_t)({emitExpr a} ^ {emitExpr b}))"
-  | .not64 a           => s!"((uint64_t)(~({emitExpr a})))"
-  | .shl64 a k         => s!"(((uint64_t)({emitExpr a})) << {k % 64}U)"
-  | .shr64 a k         => s!"(((uint64_t)({emitExpr a})) >> {k % 64}U)"
-  | .shl64Var a s      => s!"(((uint64_t)({emitExpr a})) << (((uint64_t)({emitExpr s})) & 63ULL))"
-  | .ctLt64 a b        => s!"qkd_ct_lt_u64({emitExpr a}, {emitExpr b})"
-  | .ctGe64 a b        => s!"qkd_ct_ge_u64({emitExpr a}, {emitExpr b})"
-  | .ctEqZero64 a      => s!"qkd_ct_eq_zero_u64({emitExpr a})"
-  | .ctMask64 b        => s!"qkd_ct_mask_u64({emitExpr b})"
-  | .ctSelect64 m a b  => s!"qkd_ct_select_u64({emitExpr m}, {emitExpr a}, {emitExpr b})"
-  | .mul64x64 a b      => s!"(((__uint128_t)({emitExpr a})) * ((__uint128_t)({emitExpr b})))"
-  | .zext128 a         => s!"((__uint128_t)({emitExpr a}))"
-  | .pack128 lo hi     => s!"((((__uint128_t)({emitExpr hi})) << 64) | ((__uint128_t)({emitExpr lo})))"
-  | .lo64 x            => s!"((uint64_t)({emitExpr x}))"
-  | .hi64 x            => s!"((uint64_t)(((__uint128_t)({emitExpr x})) >> 64))"
-  | .add128 a b        => s!"((__uint128_t)({emitExpr a} + {emitExpr b}))"
-  | .sub128 a b        => s!"((__uint128_t)({emitExpr a} - {emitExpr b}))"
-  | .and128 a b        => s!"((__uint128_t)({emitExpr a} & {emitExpr b}))"
-  | .or128 a b         => s!"((__uint128_t)({emitExpr a} | {emitExpr b}))"
-  | .xor128 a b        => s!"((__uint128_t)({emitExpr a} ^ {emitExpr b}))"
-  | .not128 a          => s!"((__uint128_t)(~({emitExpr a})))"
-  | .shl128 a k        => s!"(((__uint128_t)({emitExpr a})) << {k % 128}U)"
-  | .shr128 a k        => s!"(((__uint128_t)({emitExpr a})) >> {k % 128}U)"
-  | .ctMask128 b       => s!"qkd_ct_mask_u128({emitExpr b})"
-  | .ctSelect128 m a b => s!"qkd_ct_select_u128({emitExpr m}, {emitExpr a}, {emitExpr b})"
-
-private def indentStr (depth : Nat) : String :=
-  String.ofList (List.replicate (depth * 4) ' ')
-
-mutual
-  def emitStmt (depth : Nat) (env : List (String × CTType)) :
-      CTStmt → List (String × CTType) × String
-    | .assign dst rhs =>
-      let ind := indentStr depth
-      let ty := inferExprType env rhs
-      let rhsC := emitExpr rhs
-      if env.any (fun p => p.1 == dst) then
-        (env, s!"{ind}{dst} = {rhsC};\n")
-      else
-        ((dst, ty) :: env, s!"{ind}{cTypeName ty} {dst} = {rhsC};\n")
-    | .load dst arr idx =>
-      let ind := indentStr depth
-      if env.any (fun p => p.1 == dst) then
-        (env, s!"{ind}{dst} = {arr}[{emitExpr idx}];\n")
-      else
-        ((dst, .u64) :: env, s!"{ind}uint64_t {dst} = {arr}[{emitExpr idx}];\n")
-    | .store arr idx val =>
-      let ind := indentStr depth
-      (env, s!"{ind}{arr}[{emitExpr idx}] = {emitExpr val};\n")
-    | .ifBranch cond th el =>
-      let ind := indentStr depth
-      let (_, thStr) := emitStmts (depth + 1) env th
-      let (_, elStr) := emitStmts (depth + 1) env el
-      (env, s!"{ind}if ({emitExpr cond}) \{\n{thStr}{ind}} else \{\n{elStr}{ind}}\n")
-    | .forRange iv bound body =>
-      let ind := indentStr depth
-      let env' := (iv, .u64) :: env
-      let (_, bodyStr) := emitStmts (depth + 1) env' body
-      (env, s!"{ind}const uint64_t __qkd_bound_{iv} = {emitExpr bound};\n" ++
-            s!"{ind}for (uint64_t {iv} = 0ULL; {iv} < __qkd_bound_{iv}; ++{iv}) \{\n{bodyStr}{ind}}\n")
-
-  def emitStmts (depth : Nat) (env : List (String × CTType)) :
-      List CTStmt → List (String × CTType) × String
-    | [] => (env, "")
-    | s :: ss =>
-      let (env1, s1) := emitStmt depth env s
-      let (env2, s2) := emitStmts depth env1 ss
-      (env2, s1 ++ s2)
-end
-
-/-- Emit a single verified `CTProg` as a `static inline` C11 function with proof provenance. -/
+/-- Emit a single verified `CTProg` via the formally proved `compileToMiniC` pass
+    followed by `MiniCSound.renderMiniCFunc`, wrapped with proof provenance comments. -/
 def emitProg (prog : CTProg) : Except String String := do
   if !checkCTProg prog then
     throw s!"SECURITY REFUSAL: program '{prog.fnName}' failed static Constant-Time check!"
+  if !isStraightLine prog then
+    throw s!"STRUCTURE REFUSAL: program '{prog.fnName}' is not straight-line for MiniC emission!"
   if !checkTypedProg prog then
     throw s!"TYPE/SCOPE REFUSAL: program '{prog.fnName}' failed static type & scope check!"
-  let paramSig :=
-    String.intercalate ", " (prog.params.map fun p => s!"{cTypeName p.ty} {p.name}")
   let labelDoc :=
     String.intercalate ", " (prog.params.map fun p => s!"{p.name}:{secLabelStr p.label}")
-  let initEnv := prog.params.map fun p => (p.name, p.ty)
-  let (_, bodyStr) := emitStmts 1 initEnv prog.body
+  let mcFunc := compileToMiniC prog
+  let rendered := renderMiniCFunc mcFunc
   let out :=
     s!"/*\n" ++
     s!" * {prog.fnName} — {prog.docComment}\n" ++
@@ -266,10 +53,7 @@ def emitProg (prog : CTProg) : Except String String := do
     s!" *   CT Verification : checkCTProg = true & checkTypedProg = true -> ct_noninterference\n" ++
     s!" *   Refinement Proof: {prog.provenTheorem}\n" ++
     s!" */\n" ++
-    s!"static inline {cTypeName prog.retTy} {prog.fnName}({paramSig}) \{\n" ++
-    bodyStr ++
-    s!"    return {prog.retVar};\n" ++
-    s!"}\n"
+    rendered
   return out
 
 private def headerPrologue : String :=

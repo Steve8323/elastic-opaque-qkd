@@ -416,10 +416,17 @@ def test_hybrid_elastic_overlay_roundtrip_and_chaff_zero_extra_qkd_bits():
     k_hdr = bytes(rng.integers(0, 256, size=4, dtype=np.uint8))
     k_body = bytes(rng.integers(0, 256, size=cap, dtype=np.uint8))
     qrng = bytes(rng.integers(0, 256, size=cap + 4, dtype=np.uint8))
-    s_pqc = bytes(rng.integers(0, 256, size=cap + 4, dtype=np.uint8))
+    # Full authenticated-frame PQ-Hybrid mask covers BOTH wire (cap+4) AND 16-byte M127 tag!
+    s_pqc_full = bytes(rng.integers(0, 256, size=cap + 4 + 16, dtype=np.uint8))
 
     def xor_bytes(a: bytes, b: bytes) -> bytes:
         return bytes(x ^ y for x, y in zip(a, b))
+
+    def pack_tag(t: QkdU128) -> bytes:
+        return int(t.lo).to_bytes(8, "little") + int(t.hi).to_bytes(8, "little")
+
+    def unpack_tag(b: bytes) -> QkdU128:
+        return QkdU128(int.from_bytes(b[:8], "little"), int.from_bytes(b[8:16], "little"))
 
     # 1. Chaff frame: burns 1 shared QKD enc bit (0 extra QKD bits for PQ overlay!)
     k_hdr_alt = bytes([k_hdr[0] ^ 0xFE, k_hdr[1] ^ 0xFF, k_hdr[2] ^ 0xFF, k_hdr[3] ^ 0xFF])
@@ -433,11 +440,12 @@ def test_hybrid_elastic_overlay_roundtrip_and_chaff_zero_extra_qkd_bits():
         w2, ctypes.byref(t2), 1, 2, 3, 4, b"\x00" * cap, 0, 0, 0, 0, cap, k_hdr_alt, k_body_alt, qrng, ur, upad
     )
     assert c1 == 1 and c2 == 1
-    hybrid_w1 = xor_bytes(w1.raw, s_pqc)
-    hybrid_w2 = xor_bytes(w2.raw, s_pqc)
-    assert hybrid_w1 == hybrid_w2  # Flipping unused QKD key bits changes 0 bits of hybrid wire!
+    frame_hyb1 = xor_bytes(w1.raw + pack_tag(t1), s_pqc_full)
+    frame_hyb2 = xor_bytes(w2.raw + pack_tag(t2), s_pqc_full)
+    assert frame_hyb1 == frame_hyb2  # Flipping unused QKD key bits changes 0 bits of hybrid (wire||tag)!
+    assert frame_hyb1[cap + 4 :] != pack_tag(t1)  # Tag itself is masked under PQC fallback!
 
-    # 2. Real message hybrid roundtrip
+    # 2. Real message hybrid roundtrip + active tamper rejection on both masked wire and masked tag
     msg = b"HybridElastic-QKD everlasting + PQC dual-fallback payload!"
     w_real = ctypes.create_string_buffer(cap + 4)
     t_real = QkdU128()
@@ -461,8 +469,11 @@ def test_hybrid_elastic_overlay_roundtrip_and_chaff_zero_extra_qkd_bits():
         upad,
     )
     assert c_real == 32 + 8 * len(msg)
-    wire_hybrid = xor_bytes(w_real.raw, s_pqc)
-    wire_unmasked = xor_bytes(wire_hybrid, s_pqc)
+    frame_hybrid = xor_bytes(w_real.raw + pack_tag(t_real), s_pqc_full)
+    assert frame_hybrid[cap + 4 :] != pack_tag(t_real)
+    frame_unmasked = xor_bytes(frame_hybrid, s_pqc_full)
+    wire_unmasked = frame_unmasked[: cap + 4]
+    tag_unmasked = unpack_tag(frame_unmasked[cap + 4 :])
 
     out_msg = ctypes.create_string_buffer(cap)
     out_len, out_real, out_nh, out_ttl, out_cons = (
@@ -484,7 +495,7 @@ def test_hybrid_elastic_overlay_roundtrip_and_chaff_zero_extra_qkd_bits():
         3,
         5,
         wire_unmasked,
-        t_real,
+        tag_unmasked,
         cap,
         k_hdr,
         k_body,
@@ -495,3 +506,54 @@ def test_hybrid_elastic_overlay_roundtrip_and_chaff_zero_extra_qkd_bits():
     assert out_real.value == 1 and out_nh.value == 7 and out_ttl.value == 3
     assert out_len.value == len(msg) and out_cons.value == c_real
     assert out_msg.raw[: len(msg)] == msg
+
+    # Tampering 1 bit in either masked wire or masked tag must fail verify-then-decrypt
+    for flip_idx in (0, cap + 4):
+        tampered = bytearray(frame_hybrid)
+        tampered[flip_idx] ^= 0x01
+        unm = xor_bytes(bytes(tampered), s_pqc_full)
+        ok_bad = lib.qkd_v3_mesh_hop_decrypt_ct(
+            out_msg,
+            ctypes.byref(out_len),
+            ctypes.byref(out_real),
+            ctypes.byref(out_nh),
+            ctypes.byref(out_ttl),
+            ctypes.byref(out_cons),
+            1,
+            2,
+            3,
+            5,
+            unm[: cap + 4],
+            unpack_tag(unm[cap + 4 :]),
+            cap,
+            k_hdr,
+            k_body,
+            ur,
+            upad,
+        )
+        assert ok_bad == 0
+
+
+def test_cemitter_delegates_directly_to_verified_minic_pass_with_zero_byte_diff() -> None:
+    """Confirm CEmitter.lean imports VerifiedQKD.MiniCSound and emits via compileToMiniC + renderMiniCFunc."""
+    cemitter_src = (LEAN_DIR / "VerifiedQKD" / "CEmitter.lean").read_text(encoding="utf-8")
+    assert "import VerifiedQKD.MiniCSound" in cemitter_src
+    assert "compileToMiniC prog" in cemitter_src
+    assert "renderMiniCFunc mcFunc" in cemitter_src
+
+    codegen_bin = LEAN_DIR / ".lake" / "build" / "bin" / "qkd_codegen"
+    if codegen_bin.exists():
+        cmd = [str(codegen_bin)]
+    else:
+        lake_bin = str(Path.home() / ".elan" / "bin" / "lake")
+        cmd = [lake_bin, "exe", "qkd_codegen"]
+
+    proc = subprocess.run(
+        cmd,
+        cwd=str(LEAN_DIR),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    committed = (REPO_ROOT / "c_engine" / "verified_generated_m127.h").read_text(encoding="utf-8")
+    assert proc.stdout == committed, "qkd_codegen output via MiniCSound diverged from committed header!"

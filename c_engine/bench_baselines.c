@@ -230,14 +230,15 @@ static baseline_row_t run_size_benchmark(
     row.pq_hybrid_extra_qkd_bits_chaff = -1;
 
     const size_t wire_len = (size_t)cap_bytes + 4U;
+    const size_t hyb_frame_len = wire_len + 16U; /* wire || tag16 (both masked by ChaCha20) */
     uint64_t rng = 0xA5A55A5A20261205ULL ^ (uint64_t)cap_bytes;
 
     uint8_t *msg_real   = (uint8_t *)calloc(cap_bytes, 1);
     uint8_t *msg_zero   = (uint8_t *)calloc(cap_bytes, 1);
     uint8_t *out_msg    = (uint8_t *)calloc(cap_bytes, 1);
-    uint8_t *wire       = (uint8_t *)calloc(wire_len, 1);
-    uint8_t *wire_hyb   = (uint8_t *)calloc(wire_len, 1);
-    uint8_t *wire_unhyb = (uint8_t *)calloc(wire_len, 1);
+    uint8_t *wire       = (uint8_t *)calloc(hyb_frame_len, 1);
+    uint8_t *wire_hyb   = (uint8_t *)calloc(hyb_frame_len, 1);
+    uint8_t *wire_unhyb = (uint8_t *)calloc(hyb_frame_len, 1);
     uint8_t *ct_buf     = (uint8_t *)calloc(cap_bytes + 32U, 1);
     uint8_t *pt_buf     = (uint8_t *)calloc(cap_bytes + 32U, 1);
     uint8_t *qkd_body   = (uint8_t *)calloc(cap_bytes, 1);
@@ -427,30 +428,48 @@ static baseline_row_t run_size_benchmark(
             row.all_checks_passed = 0;
         }
 
-        /* Check 8: PQ-Hybrid Dual-Fallback Overlay (REAL + 1-bit CHAFF, 0 extra QKD bits!) */
+        /* Check 8: PQ-Hybrid Dual-Fallback Overlay masking FULL (wire || tag16)
+         * so even total QKD+QRNG+MAC-key compromise cannot distinguish chaff vs real! */
         uint8_t iv16[16];
+        qkd_v3_u128_t tag_rec = {0, 0};
         set_chacha_iv16(iv16, 555);
         enc_bits = qkd_v3_mesh_hop_encrypt_ct(
             wire, &tag_v3, 7, 42, 3, 555, msg_real, cap_bytes, 1, 19, 5, cap_bytes,
             qkd_hdr, qkd_body, qrng, r127_v3, pad127_v3
         );
+        memcpy(wire + wire_len, &tag_v3.lo, 8);
+        memcpy(wire + wire_len + 8, &tag_v3.hi, 8);
         if (EVP_EncryptInit_ex(pq_enc_ctx, NULL, NULL, NULL, iv16) != 1 ||
-            EVP_EncryptUpdate(pq_enc_ctx, wire_hyb, &outl, wire, (int)wire_len) != 1 ||
-            (size_t)outl != wire_len ||
-            memcmp(wire_hyb, wire, wire_len) == 0) {
+            EVP_EncryptUpdate(pq_enc_ctx, wire_hyb, &outl, wire, (int)hyb_frame_len) != 1 ||
+            (size_t)outl != hyb_frame_len ||
+            memcmp(wire_hyb, wire, wire_len) == 0 ||
+            memcmp(wire_hyb + wire_len, wire + wire_len, 16) == 0) {
             row.all_checks_passed = 0;
         }
         if (EVP_DecryptInit_ex(pq_dec_ctx, NULL, NULL, NULL, iv16) != 1 ||
-            EVP_DecryptUpdate(pq_dec_ctx, wire_unhyb, &outl, wire_hyb, (int)wire_len) != 1 ||
-            (size_t)outl != wire_len ||
-            memcmp(wire_unhyb, wire, wire_len) != 0) {
+            EVP_DecryptUpdate(pq_dec_ctx, wire_unhyb, &outl, wire_hyb, (int)hyb_frame_len) != 1 ||
+            (size_t)outl != hyb_frame_len ||
+            memcmp(wire_unhyb, wire, hyb_frame_len) != 0) {
             row.all_checks_passed = 0;
         }
+        memcpy(&tag_rec.lo, wire_unhyb + wire_len, 8);
+        memcpy(&tag_rec.hi, wire_unhyb + wire_len + 8, 8);
         ok = qkd_v3_mesh_hop_decrypt_ct(
             out_msg, &rec_len, &rec_real, &rec_nh, &rec_ttl, &dec_bits,
-            7, 42, 3, 555, wire_unhyb, tag_v3, cap_bytes, qkd_hdr, qkd_body, r127_v3, pad127_v3
+            7, 42, 3, 555, wire_unhyb, tag_rec, cap_bytes, qkd_hdr, qkd_body, r127_v3, pad127_v3
         );
         if (!ok || rec_real != 1 || rec_len != cap_bytes || memcmp(out_msg, msg_real, cap_bytes) != 0) {
+            row.all_checks_passed = 0;
+        }
+        /* Tampering 1 bit in masked tag must be rejected after un-XOR! */
+        wire_hyb[wire_len] ^= 0x01U;
+        (void)EVP_DecryptInit_ex(pq_dec_ctx, NULL, NULL, NULL, iv16);
+        (void)EVP_DecryptUpdate(pq_dec_ctx, wire_unhyb, &outl, wire_hyb, (int)hyb_frame_len);
+        memcpy(&tag_rec.lo, wire_unhyb + wire_len, 8);
+        memcpy(&tag_rec.hi, wire_unhyb + wire_len + 8, 8);
+        if (qkd_v3_mesh_hop_decrypt_ct(
+                out_msg, &rec_len, &rec_real, &rec_nh, &rec_ttl, &dec_bits,
+                7, 42, 3, 555, wire_unhyb, tag_rec, cap_bytes, qkd_hdr, qkd_body, r127_v3, pad127_v3) != 0) {
             row.all_checks_passed = 0;
         }
 
@@ -460,15 +479,19 @@ static baseline_row_t run_size_benchmark(
             wire, &tag_v3, 7, 42, 3, 556, msg_zero, 0, 0, 0, 0, cap_bytes,
             qkd_hdr, qkd_body, qrng, r127_v3, pad127_v3
         );
+        memcpy(wire + wire_len, &tag_v3.lo, 8);
+        memcpy(wire + wire_len + 8, &tag_v3.hi, 8);
         if (EVP_EncryptInit_ex(pq_enc_ctx, NULL, NULL, NULL, iv16) != 1 ||
-            EVP_EncryptUpdate(pq_enc_ctx, wire_hyb, &outl, wire, (int)wire_len) != 1 ||
+            EVP_EncryptUpdate(pq_enc_ctx, wire_hyb, &outl, wire, (int)hyb_frame_len) != 1 ||
             EVP_DecryptInit_ex(pq_dec_ctx, NULL, NULL, NULL, iv16) != 1 ||
-            EVP_DecryptUpdate(pq_dec_ctx, wire_unhyb, &outl, wire_hyb, (int)wire_len) != 1) {
+            EVP_DecryptUpdate(pq_dec_ctx, wire_unhyb, &outl, wire_hyb, (int)hyb_frame_len) != 1) {
             row.all_checks_passed = 0;
         }
+        memcpy(&tag_rec.lo, wire_unhyb + wire_len, 8);
+        memcpy(&tag_rec.hi, wire_unhyb + wire_len + 8, 8);
         ok = qkd_v3_mesh_hop_decrypt_ct(
             out_msg, &rec_len, &rec_real, &rec_nh, &rec_ttl, &dec_bits,
-            7, 42, 3, 556, wire_unhyb, tag_v3, cap_bytes, qkd_hdr, qkd_body, r127_v3, pad127_v3
+            7, 42, 3, 556, wire_unhyb, tag_rec, cap_bytes, qkd_hdr, qkd_body, r127_v3, pad127_v3
         );
         if (!ok || rec_real != 0 || rec_len != 0 || chaff_bits != 1 || dec_bits != 1) {
             row.all_checks_passed = 0;
@@ -800,10 +823,12 @@ static baseline_row_t run_size_benchmark(
                 wire, &tag, 7, 42, 3, i, is_r ? msg_real : msg_zero, is_r ? cap_bytes : 0,
                 is_r, 19, 5, cap_bytes, qkd_hdr, qkd_body, qrng, r127_v3, pad127_v3
             );
+            memcpy(wire + wire_len, &tag.lo, 8);
+            memcpy(wire + wire_len + 8, &tag.hi, 8);
             set_chacha_iv16(iv16, i);
             (void)EVP_EncryptInit_ex(pq_enc_ctx, NULL, NULL, NULL, iv16);
-            (void)EVP_EncryptUpdate(pq_enc_ctx, wire_hyb, &outl, wire, (int)wire_len);
-            sink ^= tag.lo ^ cons ^ wire_hyb[0];
+            (void)EVP_EncryptUpdate(pq_enc_ctx, wire_hyb, &outl, wire, (int)hyb_frame_len);
+            sink ^= cons ^ wire_hyb[0] ^ wire_hyb[wire_len];
         }
         for (int tr = 0; tr < 3; ++tr) {
             t0 = now_ns();
@@ -813,10 +838,12 @@ static baseline_row_t run_size_benchmark(
                     wire, &tag, 7, 42, 3, i, is_r ? msg_real : msg_zero, is_r ? cap_bytes : 0,
                     is_r, 19, 5, cap_bytes, qkd_hdr, qkd_body, qrng, r127_v3, pad127_v3
                 );
+                memcpy(wire + wire_len, &tag.lo, 8);
+                memcpy(wire + wire_len + 8, &tag.hi, 8);
                 set_chacha_iv16(iv16, i);
                 (void)EVP_EncryptInit_ex(pq_enc_ctx, NULL, NULL, NULL, iv16);
-                (void)EVP_EncryptUpdate(pq_enc_ctx, wire_hyb, &outl, wire, (int)wire_len);
-                sink ^= tag.lo ^ cons ^ wire_hyb[0];
+                (void)EVP_EncryptUpdate(pq_enc_ctx, wire_hyb, &outl, wire, (int)hyb_frame_len);
+                sink ^= cons ^ wire_hyb[0] ^ wire_hyb[wire_len];
             }
             t1 = now_ns();
             dts[tr] = t1 - t0;
@@ -830,10 +857,11 @@ static baseline_row_t run_size_benchmark(
         row.pq_hybrid_added_latency_us =
             row.pq_hybrid_encrypt_auth_us - row.lean_v3_mesh_hop_encrypt_auth_us;
 
-        /* Full PQ-Hybrid roundtrip: v3 encrypt -> ChaCha20 XOR -> ChaCha20 un-XOR -> v3 decrypt */
+        /* Full PQ-Hybrid roundtrip: v3 encrypt -> ChaCha20 XOR (wire||tag) -> un-XOR -> v3 decrypt */
         uint32_t rec_len = 0;
         uint8_t rec_real = 0, rec_nh = 0, rec_ttl = 0;
         size_t dec_bits = 0;
+        qkd_v3_u128_t tag_rec = {0, 0};
         for (int tr = 0; tr < 3; ++tr) {
             t0 = now_ns();
             for (size_t i = 0; i < iters; ++i) {
@@ -842,14 +870,18 @@ static baseline_row_t run_size_benchmark(
                     wire, &tag, 7, 42, 3, i, is_r ? msg_real : msg_zero, is_r ? cap_bytes : 0,
                     is_r, 19, 5, cap_bytes, qkd_hdr, qkd_body, qrng, r127_v3, pad127_v3
                 );
+                memcpy(wire + wire_len, &tag.lo, 8);
+                memcpy(wire + wire_len + 8, &tag.hi, 8);
                 set_chacha_iv16(iv16, i);
                 (void)EVP_EncryptInit_ex(pq_enc_ctx, NULL, NULL, NULL, iv16);
-                (void)EVP_EncryptUpdate(pq_enc_ctx, wire_hyb, &outl, wire, (int)wire_len);
+                (void)EVP_EncryptUpdate(pq_enc_ctx, wire_hyb, &outl, wire, (int)hyb_frame_len);
                 (void)EVP_DecryptInit_ex(pq_dec_ctx, NULL, NULL, NULL, iv16);
-                (void)EVP_DecryptUpdate(pq_dec_ctx, wire_unhyb, &outl, wire_hyb, (int)wire_len);
+                (void)EVP_DecryptUpdate(pq_dec_ctx, wire_unhyb, &outl, wire_hyb, (int)hyb_frame_len);
+                memcpy(&tag_rec.lo, wire_unhyb + wire_len, 8);
+                memcpy(&tag_rec.hi, wire_unhyb + wire_len + 8, 8);
                 int ok = qkd_v3_mesh_hop_decrypt_ct(
                     out_msg, &rec_len, &rec_real, &rec_nh, &rec_ttl, &dec_bits,
-                    7, 42, 3, i, wire_unhyb, tag, cap_bytes, qkd_hdr, qkd_body, r127_v3, pad127_v3
+                    7, 42, 3, i, wire_unhyb, tag_rec, cap_bytes, qkd_hdr, qkd_body, r127_v3, pad127_v3
                 );
                 sink ^= (uint64_t)ok ^ dec_bits;
             }
@@ -942,7 +974,7 @@ int main(void) {
     printf("  \"benchmark\": \"VerifiedQKD v4 Single-Core External Crypto Baselines, Barrier Ablation & PQ-Hybrid Overlay\",\n");
     printf("  \"timing_methodology\": \"median-of-3 timed trials per primitive after warmup\",\n");
     printf("  \"openssl_version\": \"%s\",\n", OpenSSL_version(OPENSSL_VERSION));
-    printf("  \"pq_hybrid_overlay_semantics\": \"wire_hybrid = wire_elastic ^ ChaCha20(k_pq, nonce); 0 extra QKD bits\",\n");
+    printf("  \"pq_hybrid_overlay_semantics\": \"frame_hybrid = (wire_elastic || tag_m127) ^ ChaCha20(k_pq, nonce); 0 extra QKD bits\",\n");
     printf("  \"all_primitives_verified\": %s,\n", all_ok ? "true" : "false");
     printf("  \"c11_4kb_roundtrip_latency_us\": {\n");
     printf("    \"samples\": %zu,\n", rt4k.samples);
