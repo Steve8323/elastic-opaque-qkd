@@ -18,13 +18,11 @@ Everything in this repository is built, verified, and independently re-audited. 
      ```
    - **Or manually** on github.com -> New Repository -> copy remote URL:
      ```bash
-     git remote add origin https://github.com/<YOUR_USERNAME>/elastic-opaque-qkd.git
+     git remote add origin https://github.com/Steve8323/elastic-opaque-qkd.git
      git branch -M main
      git push -u origin main
      ```
-3. Once pushed, copy your live GitHub URL into:
-   - `paper/elastic_opaque_qkd.tex` footnote (`\thanks{...}`), then re-run `make paper` to refresh `paper/elastic_opaque_qkd.pdf` and `paper/arxiv_submission.tar.gz`.
-   - `twitter/TWITTER_THREAD.md` (replace `[INSERT GITHUB LINK]` in Tweet 7).
+3. Live repository URL (`https://github.com/Steve8323/elastic-opaque-qkd`) is already embedded in `paper/elastic_opaque_qkd.tex`, `paper/elastic_opaque_qkd.pdf`, `paper/arxiv_submission.tar.gz`, `CITATION.cff`, and `twitter/TWITTER_THREAD.md`.
 
 ---
 
@@ -38,7 +36,7 @@ Everything in this repository is built, verified, and independently re-audited. 
 - **Title**:
   > ElasticOpaque-QKD: Breaking Shannon's Deterministic Key Barrier for Traffic-Hiding Quantum Key Distribution with Machine-Checked Lean 4 Proofs and a 68.9 Gbps Constant-Time Engine
 - **Comments field**:
-  > 13 pages, 4 figures, 3 tables. Pure Lean 4.36.0 formalization (21 submodules + root = 22 files, 10,221 LOC, 459 theorems, 131 kernel-audited, 0 sorry, leanchecker passed), 68.9 Gbps constant-time C11 engine (0 secret ARM64 conditional branches), and ETSI GS QKD 014 implementation available at https://github.com/<YOUR_USERNAME>/elastic-opaque-qkd
+  > 13 pages, 4 figures, 3 tables. Pure Lean 4.36.0 formalization (21 submodules + root = 22 files, 10,221 LOC, 459 theorems, 131 kernel-audited, 0 sorry, leanchecker passed), 68.9 Gbps constant-time C11 engine (0 secret ARM64 conditional branches), and ETSI GS QKD 014 implementation available at https://github.com/Steve8323/elastic-opaque-qkd
 - **License**: arXiv.org perpetual non-exclusive license (or CC BY 4.0).
 
 ### IACR ePrint (`https://eprint.iacr.org/submit`)

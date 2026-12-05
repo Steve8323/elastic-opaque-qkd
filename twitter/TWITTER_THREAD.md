@@ -86,4 +86,4 @@ cd lean && lake build && lake env leanchecker VerifiedQKD && lake exe qkd_verify
 cd c_engine && ./bench_qkd
 ./scripts/run_all_checks.sh
 ```
-Code + proofs + figures: [INSERT GITHUB LINK]
+Code + proofs + figures: https://github.com/Steve8323/elastic-opaque-qkd

@@ -1,0 +1,42 @@
+name: Verify Lean 4, Constant-Time C Engine & Python Suite
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  c-and-python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python dependencies
+        run: pip install numpy scipy matplotlib pytest
+      - name: Build constant-time C11 engine & run 601-length differential + Dudect bench
+        run: |
+          make c-engine CC=gcc CFLAGS="-O3 -Wall -Wextra -std=c11"
+          ./c_engine/bench_qkd
+      - name: Run full Python & ETSI GS QKD 014 test suite
+        run: |
+          PYTHONPATH=python pytest -v tests/test_qkd.py
+          PYTHONPATH=python python3 -m verified_qkd cross-check-lean --lean-json twitter/lean_verify_report.json
+
+  lean-proofs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan & Lean 4.36.0
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+      - name: Build all Lean 4 proofs & run standalone leanchecker
+        working-directory: lean
+        run: |
+          lake build
+          lake env leanchecker VerifiedQKD
+          lake exe qkd_verify
+          lake exe qkd_engine
